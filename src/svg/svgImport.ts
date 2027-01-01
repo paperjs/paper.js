@@ -44,7 +44,6 @@ import {
   getWindow,
   importJson,
   importWithStyle,
-  isPlainObject,
   svgStyles,
   transformItem
 } from '../internal.ts'
@@ -1154,20 +1153,23 @@ function restoreItem(node: Element, options: Options): Item | null {
       check === getGeometryHash(node) &&
       !(options.fetchImages === false && hasLinkedRaster(item))
     ) {
-      return importJson(item) as Item
+      const imported = importJson(item)
+      // Prereleases of 1.0 stored items in another form of JSON:
+      return imported instanceof Item ? imported : null
     }
   }
   return null
 }
 
 // Checks if the JSON of items holds a raster with an image to fetch:
-function hasLinkedRaster(json: unknown): boolean {
-  return Array.isArray(json)
-    ? json[0] === 'Raster' &&
-      typeof json[1]?.source === 'string' &&
-      !/^data:/.test(json[1].source) ||
-      json.some(hasLinkedRaster)
-    : isPlainObject(json) && Object.values(json as object).some(hasLinkedRaster)
+function hasLinkedRaster(json: any): boolean {
+  if (json === null || typeof json !== 'object') return false
+  // The source can also be the first argument of the constructor:
+  const isLinked = [json.$Raster].flat().some(arg => {
+    const source = arg?.source ?? arg
+    return typeof source === 'string' && !/^data:/.test(source)
+  })
+  return isLinked || Object.values(json).some(hasLinkedRaster)
 }
 
 let sandbox: HTMLIFrameElement | undefined

@@ -119,8 +119,7 @@ export class TextItem extends Item {
 
   // Styles that differ within the text are kept by run and by paragraph:
   _serialize(options: JsonOptions, dictionary: JsonDictionary) {
-    const json = super._serialize(options, dictionary)
-    const props = json[1]
+    const props = super._serialize(options, dictionary)
     const story = this._story
     const content = story._content
     const runs = story._getRuns()
@@ -174,7 +173,7 @@ export class TextItem extends Item {
         return json
       })
     }
-    return json
+    return props
   }
 
   _equals(item: TextItem): boolean {

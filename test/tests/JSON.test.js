@@ -27,7 +27,8 @@ import paper, {
   Size,
   SymbolDefinition,
   exportJson,
-  importJson
+  importJson,
+  registerClasses
 } from 'paper'
 import { equals, test } from '../helpers.js'
 
@@ -74,14 +75,14 @@ describe('JSON', () => {
     equals(importJson(exportJson(values)), values)
   })
 
-  test('importJson() into an item resets what JSON with a dictionary leaves out', () => {
+  test('importJson() into an item resets what JSON with definitions leaves out', () => {
     const path = Path.rectangle({
       point: [0, 0],
       size: [10, 10],
       fillColor: new Color(new Gradient(['red', 'blue']), [0, 0], [10, 0])
     })
     const json = path.exportJson()
-    equals(JSON.parse(json)[0][0], 'dictionary')
+    equals(JSON.parse(json).$definitions.length, 1)
     path.strokeColor = 'red'
     path.opacity = 0.5
     path.importJson(json)
@@ -108,7 +109,7 @@ describe('JSON', () => {
     ])
     group.firstChild.selected = true
     equals(group.selected, false)
-    equals('selected' in JSON.parse(group.exportJson())[1], false)
+    equals('selected' in JSON.parse(group.exportJson()).$Group, false)
     const imported = importJson(group.exportJson())
     equals(imported.selected, false)
     equals(
@@ -119,7 +120,7 @@ describe('JSON', () => {
     // Selecting the group selects only the group itself:
     group.firstChild.selected = false
     group.selected = true
-    equals(JSON.parse(group.exportJson())[1].selected, true)
+    equals(JSON.parse(group.exportJson()).$Group.selected, true)
     const importedSelected = importJson(group.exportJson())
     equals(importedSelected.selected, true)
     equals(
@@ -131,7 +132,7 @@ describe('JSON', () => {
   test('exportJson() of paths with selected segments', () => {
     const path = Path.line([0, 0], [10, 10])
     path.segments[1].selected = true
-    equals('selected' in JSON.parse(path.exportJson())[1], false)
+    equals('selected' in JSON.parse(path.exportJson()).$Path, false)
     const imported = importJson(path.exportJson())
     equals(imported.selected, true)
     equals(imported.segments[1].selected, true)
@@ -143,7 +144,7 @@ describe('JSON', () => {
   test('JSON.stringify() of items and values', () => {
     const path = Path.circle({ center: [50, 50], radius: 10 })
     equals(JSON.stringify(path), path.exportJson())
-    equals(JSON.stringify(new Point(1, 2)), '["Point",1,2]')
+    equals(JSON.stringify(new Point(1, 2)), '{"$Point":[1,2]}')
   })
 
   test('Circles', () => {
@@ -203,7 +204,7 @@ describe('JSON', () => {
     // Importing into an item resets what the JSON leaves out:
     checkStyle(new Path().importJson(pathJson))
     // The current style stays, also after an error:
-    expect(() => project.importJson('[["Path",')).toThrow()
+    expect(() => project.importJson('[{"$Path":')).toThrow()
     equals(new Path().strokeWidth, 5)
   })
 
@@ -301,7 +302,7 @@ describe('JSON', () => {
       Path.rectangle({ point: [-5, -5], size: [10, 10], fillColor: 'red' })
     )
     const json = definition.place([100, 100]).exportJson({ asString: false }),
-      props = json[1][1]
+      props = json.$root.$SymbolItem
     equals('definition' in props && !('symbol' in props), true)
     const item = new Project().importJson(json)
     equals(item.className, 'SymbolItem')
@@ -339,7 +340,8 @@ describe('JSON', () => {
       Path.rectangle({ point: [0, 0], size: [10, 10] })
     )
     // Without a name, the definition writes only its item:
-    equals(exportJson(definition, { asString: false }).length, 2)
+    const { $definitions } = exportJson(definition, { asString: false })
+    equals($definitions[0].$SymbolDefinition.length, 1)
     const item = new Project().importJson(
       definition.place([100, 100]).exportJson()
     )
@@ -417,51 +419,134 @@ describe('JSON', () => {
     testExportImportJson(paper.project)
   })
 
-  test('Lists of plain data that look like types or references', () => {
-    const lists = {
+  test('Plain data that looks like types or references', () => {
+    const data = {
       reference: ['#1'],
       key: ['@home'],
       type: ['Path', {}],
-      point: ['Point', 1, 2],
-      marked: ['Array', '#1'],
-      nested: [['#1'], { deep: ['Group'] }]
+      point: { $Point: [1, 2] },
+      unknown: { $unknown: 1, other: 2 },
+      index: { $: 0 },
+      definitions: { $definitions: [1], $root: { $: 0 } },
+      escaped: { $$: 1, $$Path: {} },
+      nested: [['#1'], { deep: [{ $Group: {} }] }]
     }
-    // The gradient adds a dictionary, whose references these aren't:
+    // The gradient adds definitions, which these don't refer to:
     const path = new Path({
       fillColor: {
         gradient: { stops: ['red', 'blue'] },
         origin: 0,
         destination: 9
       },
-      segments: [{ point: [0, 0], data: lists }],
-      data: lists
+      segments: [{ point: [0, 0], data }],
+      data
     })
     const imported = importJson(path.exportJson())
-    equals(imported.data, lists)
-    equals(imported.segments[0].data, lists)
+    equals(imported.data, data)
+    equals(imported.segments[0].data, data)
     equals(imported.fillColor.gradient.stops.length, 2)
     // Also as values of their own, e.g. the preferences of scripts:
-    equals(importJson(exportJson(lists)), lists)
-    for (const list of Object.values(lists)) {
-      equals(importJson(exportJson(list)), list)
+    equals(importJson(exportJson(data)), data)
+    for (const value of Object.values(data)) {
+      equals(importJson(exportJson(value)), value)
     }
   })
 
-  test('exportJson() only marks lists that look like types or references', () => {
+  test('exportJson() marks types, and keys like them in plain data', () => {
     const data = {
       colors: ['#ff0000'],
-      others: ['#ff0000', '#00ff00'],
-      words: ['a', 'b'],
       point: new Point(1, 2),
+      items: [new Path({ closed: true, insert: false })],
+      $price: 5,
       empty: []
     }
     equals(JSON.parse(exportJson(data)), {
-      colors: ['Array', '#ff0000'],
-      others: ['#ff0000', '#00ff00'],
-      words: ['a', 'b'],
-      point: ['Point', 1, 2],
+      colors: ['#ff0000'],
+      point: { $Point: [1, 2] },
+      items: [{ $Path: { applyMatrix: true, closed: true } }],
+      $$price: 5,
       empty: []
     })
+  })
+
+  test('exportJson() of gradients and definitions outside of items', () => {
+    const gradient = new Gradient(['red', 'blue'], true)
+    const symbol = new SymbolDefinition(
+      Path.circle({ center: [0, 0], radius: 5, fillColor: { gradient } })
+    )
+    const json = exportJson({ symbol, gradient, again: gradient })
+    // Definitions come after those that they use:
+    const { $definitions, $root } = JSON.parse(json)
+    equals(
+      $definitions.map(definition => Object.keys(definition)),
+      [
+        ['$Gradient'],
+        ['$SymbolDefinition']
+      ]
+    )
+    equals($root, { symbol: { $: 1 }, gradient: { $: 0 }, again: { $: 0 } })
+    const imported = importJson(json)
+    equals(imported.gradient.equals(gradient), true)
+    equals(imported.again === imported.gradient, true, 'shared')
+    equals(imported.symbol.item.fillColor.gradient === imported.gradient, true)
+    equals(importJson(exportJson(gradient)).equals(gradient), true, 'alone')
+  })
+
+  test('importJson() of JSON with definitions inside of others', () => {
+    // The references count within the definitions around them:
+    const gradients = [['red', 'blue'], ['lime', 'black']].map(
+      stops => new Gradient(stops)
+    )
+    const [first, second] = gradients.map(gradient =>
+      exportJson(gradient, { asString: false })
+    )
+    const imported = importJson({
+      $definitions: first.$definitions,
+      $root: [{ $: 0 }, second, { $: 0 }]
+    })
+    equals(imported[0].equals(gradients[0]), true)
+    equals(imported[1].equals(gradients[1]), true)
+    equals(imported[2] === imported[0], true)
+    // As JSON.stringify() nests them:
+    const [, parsed] = importJson(JSON.stringify([1, gradients[1]]))
+    equals(parsed.equals(gradients[1]), true)
+  })
+
+  test('importJson() of unknown types and definitions throws', () => {
+    for (const [json, message] of [
+      [{ $Unknown: {} }, `Unknown type in JSON: '$Unknown'.`],
+      [{ a: 1, $Path: {} }, `Unknown type in JSON: '$Path'.`],
+      [{ $Path: {}, a: 1 }, `Unknown type in JSON: '$Path'.`],
+      [{ $: 0 }, `Unknown definition in JSON: '0'.`],
+      [{ $: 'symbol/Star' }, `Unknown definition in JSON: 'symbol/Star'.`],
+      [
+        { $definitions: [{ $: 0 }], $root: [] },
+        `Unknown definition in JSON: '0'.`
+      ]
+    ]) {
+      expect(() => importJson(json)).toThrow(message)
+    }
+  })
+
+  test('importJson() of items throws for JSON of older versions', () => {
+    const { project } = paper
+    const path = new Path({ strokeWidth: 5 })
+    const message = 'convertJson()'
+    expect(() => path.importJson('["Path",{}]')).toThrow(message)
+    equals(path.strokeWidth, 5, 'unchanged')
+    expect(() => project.importJson('[["Layer",{}]]')).toThrow(message)
+    expect(() =>
+      project.importJson('[["dictionary",{"#1":["Gradient"]}],[["Layer",{}]]]')
+    ).toThrow(message)
+    equals(project.layers.length, 1)
+  })
+
+  test('registerClasses() throws for names with a meaning in JSON', () => {
+    for (const name of ['', '$Point', 'definitions', 'root']) {
+      expect(() => registerClasses({ [name]: class {} })).toThrow(
+        `Invalid class name: '${name}'.`
+      )
+    }
   })
 
   test('Color', () => {
@@ -493,17 +578,11 @@ describe('JSON', () => {
       }
     })
 
-    const json = exportJson(path.fillColor),
-      id = path.fillColor.gradient._id,
-      str = (
-        '[["dictionary",{"#' +
-        id +
-        '":["Gradient",[[[1,1,0],0],[[1,0,0],0.5],[[0,0,1],1]],false]}],["Color","gradient",["#' +
-        id +
-        '"],[100,100],[200,200]]]'
-      )
-
-    equals(json, str)
+    equals(
+      exportJson(path.fillColor),
+      '{"$definitions":[{"$Gradient":[[[[1,1,0],0],[[1,0,0],0.5],[[0,0,1],1]],false]}],' +
+      '"$root":{"$Color":["gradient",{"$":0},[100,100],[200,200]]}}'
+    )
   })
 
   test('Path#importJson()', () => {
@@ -511,7 +590,7 @@ describe('JSON', () => {
     const layer = paper.project.activeLayer
     equals(() => path.parent === layer, true)
     path.importJson(
-      '["Path",{"segments":[[[50,100],[0,27.61424],[0,-27.61424]],[[100,50],[-27.61424,0],[27.61424,0]],[[150,100],[0,-27.61424],[0,27.61424]],[[100,150],[27.61424,0],[-27.61424,0]]],"closed":true,"fillColor":[1,0,0]}]'
+      '{"$Path":{"segments":[[[50,100],[0,27.61424],[0,-27.61424]],[[100,50],[-27.61424,0],[27.61424,0]],[[150,100],[0,-27.61424],[0,27.61424]],[[100,150],[27.61424,0],[-27.61424,0]]],"closed":true,"fillColor":[1,0,0]}}'
     )
     equals(() => path.bounds, { x: 50, y: 50, width: 100, height: 100 })
     equals(() => path.fillColor, { red: 1, green: 0, blue: 0 })
@@ -526,8 +605,8 @@ describe('JSON', () => {
       fillColor: 'red'
     })
     let imported = new Shape().importJson(
-      '["Shape",{"applyMatrix":false,"matrix":[1,0,0,1,50,50],' +
-      '"radius":25,"size":[50,50],"type":"circle","fillColor":[1,0,0]}]'
+      '{"$Shape":{"applyMatrix":false,"matrix":[1,0,0,1,50,50],' +
+      '"radius":25,"size":[50,50],"type":"circle","fillColor":[1,0,0]}}'
     )
     equals(imported, circle)
     equals(imported.radius, 25, 'imported.radius')
@@ -542,8 +621,8 @@ describe('JSON', () => {
       radius: [40, 20]
     })
     imported = new Shape().importJson(
-      '["Shape",{"applyMatrix":false,"matrix":[1,0,0,1,50,50],' +
-      '"radius":[40,20],"size":[80,40],"type":"ellipse"}]'
+      '{"$Shape":{"applyMatrix":false,"matrix":[1,0,0,1,50,50],' +
+      '"radius":[40,20],"size":[80,40],"type":"ellipse"}}'
     )
     equals(imported, ellipse)
   })
@@ -570,7 +649,7 @@ describe('JSON', () => {
     const { parent } = path,
       { index } = path
     const res = path.importJson(
-      '["Path",{"segments":[[0,0],[10,0],[10,10]],"closed":true}]'
+      '{"$Path":{"segments":[[0,0],[10,0],[10,10]],"closed":true}}'
     )
     // The same as importing a new item:
     equals(res === path, true, 'same item')
@@ -586,7 +665,7 @@ describe('JSON', () => {
     equals(path.responds('mousedown'), true, 'handlers')
     // Groups lose the children that the JSON doesn't have:
     const group = new Group([Path.circle([50, 50], 10)])
-    group.importJson('["Group",{}]')
+    group.importJson('{"$Group":{}}')
     equals(group.children.length, 0, 'group children')
   })
 

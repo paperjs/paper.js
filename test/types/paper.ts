@@ -248,13 +248,13 @@ console.log(position)
 
 // exportJson() returns a string, unless asked for the data:
 const json: string = path.exportJson()
-const data: unknown[] = path.exportJson({ asString: false })
+const data: Record<string, unknown> = path.exportJson({ asString: false })
 const value: string = paper.exportJson({ a: 1 })
 // @ts-expect-error: not a string
 const object: string = paper.exportJson({ a: 1 }, { asString: false })
 // Options with any asString still type-check:
 const asString: boolean = Math.random() > 0.5
-const either: string | unknown[] = path.exportJson({ asString })
+const either: string | Record<string, unknown> = path.exportJson({ asString })
 const anything: unknown = paper.exportJson({ a: 1 }, { asString })
 console.log(json, data, value, object, either, anything)
 

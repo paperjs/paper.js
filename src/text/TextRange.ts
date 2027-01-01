@@ -17,7 +17,6 @@ import {
   defineStyleAccessors,
   equals,
   registerClasses,
-  serialize,
   textStyleDefaults
 } from '../internal.ts'
 import type { Line } from '../basic/Line.ts'
@@ -161,7 +160,7 @@ export class TextRange extends Base {
     for (const key of Style.keys) {
       const value = style._get(key)
       if (value !== undefined && !equals(value, defaults[key])) {
-        json[key] = serialize(value)
+        json[key] = value
       }
     }
     return json

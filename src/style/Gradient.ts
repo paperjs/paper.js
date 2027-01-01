@@ -84,8 +84,11 @@ export type GradientLike =
 export class Gradient extends Base {
   static {
     registerClasses({ Gradient: this })
+    // JSON refers to gradients, see #_serialize():
+    this.prototype._compactSerialize = true
   }
 
+  declare _compactSerialize: boolean
   _id: number
   #stops!: GradientStop[]
   #radial!: boolean

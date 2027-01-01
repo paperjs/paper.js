@@ -20,6 +20,10 @@ export default defineConfig({
         replacement: path.resolve(import.meta.dirname, 'src/hosted/index.ts')
       },
       {
+        find: /^paper\/legacy$/,
+        replacement: path.resolve(import.meta.dirname, 'src/legacy/index.ts')
+      },
+      {
         find: /^paper\/fontkit$/,
         replacement: path.resolve(import.meta.dirname, 'src/fontkit/index.ts')
       }

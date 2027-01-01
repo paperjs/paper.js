@@ -493,7 +493,7 @@ describe('Raster', () => {
     const done = assert.async()
     const { source } = new Raster({ size: [20, 10], insert: false })
     const imported = paper.project.activeLayer.importJson(
-      JSON.stringify(['Raster', { source }])
+      JSON.stringify({ $Raster: { source } })
     )
     imported.onLoad = () => {
       equals(

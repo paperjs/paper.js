@@ -580,7 +580,7 @@ describe('PatternDefinition', () => {
     const { project } = paper
     const json = project.exportJson()
     equals(
-      json.match(/"PatternDefinition"/g).length,
+      json.match(/"\$PatternDefinition"/g).length,
       1,
       'the pattern is shared'
     )

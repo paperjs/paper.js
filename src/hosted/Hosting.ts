@@ -40,6 +40,7 @@ import {
   getBoundsCacheKey,
   getClass,
   getColors,
+  getJsonProps,
   getScope,
   getTextSetting,
   getUid,
@@ -48,8 +49,7 @@ import {
   inject,
   isItemShown,
   serialize,
-  setMatrix,
-  splitDictionary
+  setMatrix
 } from '../internal.ts'
 import type { ExportJsonOptions } from '../core/serialization.ts'
 import type { Color } from '../style/Color.ts'
@@ -96,17 +96,17 @@ export type ChangedColumns =
 export type Host = {
   getChildren?(key: number | null): HostColumns
   getBounds?(key: number): ArrayLike<number> | null
-  getContent?(key: number): unknown[] | string
+  getContent?(key: number): object | string
   getImage?(key: number): HTMLCanvasElement
   embed?(key: number): void
-  getStory?(key: number): unknown[] | string
+  getStory?(key: number): object | string
   getAncestorKeys?(key: number): number[] | null
   layOut?(
     json: string | null,
     start: number,
     key: number | null
   ): { end: number; lines: TextLine[] }
-  getDefinition?(key: string): unknown[] | string | null
+  getDefinition?(key: string): object | string | null
   getDefinitionKeys?(type: string): string[]
   draw?: boolean
 }
@@ -448,14 +448,14 @@ export class DocumentHosting implements Hosting {
       // gives the definitions that its items refer to:
       whileLoading(this.project, () => {
         const json = this.host.getDefinition?.(key)
-        const loaded = json && importJsonInto(json)
+        const loaded: unknown = json && importJsonInto(json)
         // Hosts give empty definitions for the keys that they have none of,
         // so nothing is a mistake of the host, e.g. in the form of its keys:
-        if (!loaded) {
+        if (!(loaded instanceof Definition)) {
           throw new Error(`Unknown host definition: '${key}'.`)
         }
         loaded._key = key
-        definitionsByKey[key] = loaded
+        definitionsByKey[key] = loaded as HostDefinition
       })
       definition = definitionsByKey[key]
     }
@@ -561,14 +561,14 @@ export class DocumentHosting implements Hosting {
 
   // Imports the item's own content as the host's, which isn't a change of a
   // script, see Project#importContent():
-  importContent(item: Item, json: string | any[]) {
+  importContent(item: Item, json: string | object) {
     const data = typeof json === 'string' ? JSON.parse(json) : json
     whileLoading(this.project, () => {
       if (item._hasChildren) {
         // Containers keep their children and what is selected of them, and
         // only take whether they are selected themselves:
-        const { root } = splitDictionary(data)
-        item._changeSelection(ItemSelection.ITEM, !!root[1].selected)
+        const props = getJsonProps(data, item.className)!
+        item._changeSelection(ItemSelection.ITEM, !!props.selected)
         item._importJson(data, { children: true, selected: true })
       } else {
         item._importJson(data)
@@ -611,19 +611,20 @@ export class DocumentHosting implements Hosting {
     item._initializeContent(project)
     // Linked text gives the keys of its story's text items, which aren't a
     // property of the item, see #loadLinked():
-    const linked = item instanceof TextItem && json[1].linked
+    const props = getJsonProps(json, item.className)!
+    const linked = item instanceof TextItem && props.linked
     if (linked) {
-      delete json[1].linked
+      delete props.linked
     }
     // Setting applyMatrix would load all children to apply the matrix to them,
     // without need if it changes nothing:
     if (
       item._hasChildren &&
-      json[1].applyMatrix != null &&
+      props.applyMatrix != null &&
       item._matrix.isIdentity()
     ) {
-      item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix
-      delete json[1].applyMatrix
+      item._applyMatrix = item._canApplyMatrix && props.applyMatrix
+      delete props.applyMatrix
     }
     importJsonInto(json, item)
     item._shell = false
@@ -1350,7 +1351,7 @@ inject(Project.prototype, {
     return requireHosting(this, 'export content').exportContent(item, options)
   },
 
-  importContent(this: Project, item: Item, json: string | unknown[]) {
+  importContent(this: Project, item: Item, json: string | object) {
     requireHosting(this, 'import content').importContent(item, json)
   },
 
@@ -1527,10 +1528,9 @@ declare module '../item/Project.ts' {
      *   their record again.
      * - `getContent(key)`, which returns the node's own content in the form
      *   of {@link Item#importJson(json)}, without children. Its `data` has
-     *   the form that `exportJson(data)` gives, where lists that look like
-     *   references or types are marked, e.g. `['Array', '@home']` for
-     *   `['@home']`. Linked text gives `linked`, the keys of its story's
-     *   text items in order, and leaves out its story. Rasters give their
+     *   the form that `exportJson(data)` gives, where keys that start with
+     *   `$` have another one. Linked text gives `linked`, the keys of its
+     *   story's text items in order, and leaves out its story. Rasters give their
      *   `size` without a `source` and `crossOrigin`, and those whose image
      *   is linked to a file give `linked`, the file's `file://` URL, see
      *   {@link Raster#linked}. The JSON of new and changed rasters gives it
@@ -1575,14 +1575,15 @@ declare module '../item/Project.ts' {
      *   Nodes that Paper.js has no class for draw nothing.
      * - Optionally `getDefinition(key)`, for the pattern and symbol
      *   definitions that the host shares between its items, which the JSON
-     *   of its items refers to as `['@key']`, as in `fillColor: ['pattern',
-     *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
+     *   of its items refers to as `{ $: key }`, as in `fillColor: ['pattern',
+     *   { $: 'pattern/Dots' }, matrix]` or
+     *   `definition: { $: 'symbol/Star' }`.
      *   It returns the definition in the form of
      *   {@link Item#exportJson(options)}, with its whole item:
-     *   `['PatternDefinition', item, { size, pitch, shift }]` or
-     *   `['SymbolDefinition', item]`, always: for a key that it has no
+     *   `{ $PatternDefinition: [item, { size, pitch, shift }] }` or
+     *   `{ $SymbolDefinition: [item] }`, always: for a key that it has no
      *   definition of, an empty one of the type, as
-     *   `['SymbolDefinition', ['Group', {}]]`. Each definition loads
+     *   `{ $SymbolDefinition: [{ $Group: {} }] }`. Each definition loads
      *   once, and the JSON of the items that use it, as
      *   {@link Item#exportJson(options)} writes it, refers to it by its
      *   key again. Definitions that scripts create have no key, and are
@@ -1655,7 +1656,7 @@ declare module '../item/Project.ts' {
     exportContent(
       item: Item,
       options: ExportJsonOptions & { asString: false }
-    ): unknown[]
+    ): Record<string, unknown>
 
     /**
      * Imports content that {@link #exportContent(item, options)} gave into
@@ -1667,7 +1668,7 @@ declare module '../item/Project.ts' {
      * @param item the item to import the content into
      * @param json the JSON data to import from
      */
-    importContent(item: Item, json: string | unknown[]): void
+    importContent(item: Item, json: string | object): void
 
     /**
      * Checks whether any item of the project, also in its symbols, or any

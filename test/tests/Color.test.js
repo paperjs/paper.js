@@ -1124,7 +1124,7 @@ describe('Color', () => {
       equals(path.clone().fillColor, color, 'cloned')
       equals(color.equals(new Color({ points })), false)
       equals(
-        JSON.parse(createPath().exportJson())[1].fillColor,
+        JSON.parse(createPath().exportJson()).$Path.fillColor,
         [
           'freeform',
           [

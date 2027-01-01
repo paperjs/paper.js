@@ -138,6 +138,31 @@ color.toCss(true)
 `exportJSON()`, `importJSON()`, `exportSVG()`, `importSVG()` and `toCSS()`
 still work, but log a deprecation warning once.
 
+## JSON
+
+`exportJson()` now writes types as objects, so that lists are always plain data:
+
+| 0.17                           | 1.0                                     |
+| ------------------------------ | --------------------------------------- |
+| `["Path", { "closed": true }]` | `{ "$Path": { "closed": true } }`       |
+| `["Point", 10, 20]`            | `{ "$Point": [10, 20] }`                |
+| `["#1"]`                       | `{ "$": 0 }`                            |
+| `[["dictionary", { … }], …]`   | `{ "$definitions": [ … ], "$root": … }` |
+
+Known fields stay short, as in `"fillColor": [1, 0, 0]`. Keys of plain data that
+start with `$` get another one, which `importJson()` removes again.
+
+Convert JSON of older versions before you import it:
+
+```js
+import { convertJson } from 'paper/legacy'
+project.importJson(convertJson(json))
+```
+
+`convertJson()` is only for JSON of versions before 1.0 and of its prereleases,
+and doesn't recognize what is converted already. Register classes of your own
+first, see [Classes](#classes).
+
 ## Definitions
 
 The lists of the definitions that a project uses are now together in
@@ -173,8 +198,8 @@ The pen only eases where the path has no corner now, and changes in straight
 lines at corners and at the ends of open paths. Set `smooth: true` on a stop for
 the easing of 0.17.
 
-Reading `path.strokeProfile` throws an error that names `penProfile`. JSON of
-0.17 still loads, and looks the same. `Path#pen` is one pen for the whole path,
+Reading `path.strokeProfile` throws an error that names `penProfile`. Converted
+[JSON](#json) of 0.17 still loads, and looks the same. `Path#pen` is one pen for the whole path,
 and `Segment#pen` the stop at a segment.
 
 ## PaperScript

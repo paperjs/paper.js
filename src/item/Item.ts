@@ -46,6 +46,7 @@ import {
   getFeature,
   getItemBounds,
   getItems,
+  getJsonProps,
   getScope,
   getUid,
   hitTest,
@@ -68,7 +69,6 @@ import {
   setStrokeBounds,
   shouldInsert,
   splice,
-  splitDictionary,
   transformItem,
   updateActiveLayer,
   updateBoundsCache
@@ -247,6 +247,7 @@ export class Item extends Emitter {
   declare _selection: number
   declare _selectBounds: boolean
   declare _serializeFields: Record<string, any>
+  declare _compactSerialize: boolean
   declare _attributes: string[]
   declare _prioritize: string[]
   declare _boundsOptions: BoundsOptions
@@ -386,7 +387,7 @@ export class Item extends Emitter {
     options: JsonOptions,
     dictionary: JsonDictionary,
     exclude?: Record<string, boolean>
-  ): any[] {
+  ): Record<string, any> {
     const props: Record<string, any> = {}
     // The fields are read by their names:
     const self: Record<string, any> = this
@@ -430,9 +431,7 @@ export class Item extends Emitter {
     // Serialize style fields, but only if they differ from defaults. The paths
     // of compound paths serialize their own, see Path#style:
     serializeFields(this._getStyleFields(), this._style)
-    // There is no compact form for Item serialization, we always keep the
-    // class.
-    return [this.className, props]
+    return props
   }
 
   /**
@@ -2397,8 +2396,10 @@ export class Item extends Emitter {
    * @return the exported JSON data
    */
   exportJson(options?: ExportJsonOptions & { asString?: true }): string
-  exportJson(options: ExportJsonOptions & { asString: false }): unknown[]
-  exportJson(options?: ExportJsonOptions): string | unknown[]
+  exportJson(
+    options: ExportJsonOptions & { asString: false }
+  ): Record<string, unknown>
+  exportJson(options?: ExportJsonOptions): string | Record<string, unknown>
   exportJson(options?: ExportJsonOptions) {
     return exportJson(this, options)
   }
@@ -2406,7 +2407,7 @@ export class Item extends Emitter {
   /**
    * @deprecated use {@link #exportJson()} instead
    */
-  exportJSON(options?: ExportJsonOptions): string | unknown[] {
+  exportJSON(options?: ExportJsonOptions): string | Record<string, unknown> {
     deprecate('Item#exportJSON() is deprecated, use Item#exportJson() instead.')
     return this.exportJson(options)
   }
@@ -2418,20 +2419,21 @@ export class Item extends Emitter {
    * {@link Item#children} list. Note that not all type of items can have
    * children. In hosted projects, references to the
    * definitions of the host import as these definitions, see
-   * {@link Project#host}.
+   * {@link Project#host}. JSON of versions before 1.0 needs to be converted
+   * first, with `convertJson()` of `paper/legacy`.
    *
    * @param json the JSON data to import from
    * @return the item itself if the data was imported into it, else the
    *     imported item added as its child, or `null` if it can't have children
    */
-  importJson(json: string | unknown[]): Item | null {
+  importJson(json: string | object): Item | null {
     return this._importJson(json)
   }
 
   /**
    * @deprecated use {@link #importJson()} instead
    */
-  importJSON(json: string | unknown[]): Item | null {
+  importJSON(json: string | object): Item | null {
     deprecate('Item#importJSON() is deprecated, use Item#importJson() instead.')
     return this.importJson(json)
   }
@@ -2439,13 +2441,12 @@ export class Item extends Emitter {
   // Imports the JSON, leaving the fields in `exclude` as they are, see
   // Project#importContent() of paper/hosted:
   _importJson(
-    json: string | unknown[],
+    json: string | object,
     exclude?: Record<string, boolean>
   ): Item | null {
     const data = typeof json === 'string' ? JSON.parse(json) : json
-    const { root } = splitDictionary(data)
-    const props = root?.[0] === this.className && root[1]
-    if (isPlainObject(props)) {
+    const props = getJsonProps(data, this.className)
+    if (props) {
       // Importing into this item: first reset the fields that the JSON
       // leaves out to the values of a new item, so it ends up the same
       // as a newly imported one (#1425):
@@ -2477,7 +2478,7 @@ export class Item extends Emitter {
     // Try importing into `this`. If another item is returned, try adding
     // it as a child (this won't be successful on some classes, returning
     // null).
-    const result = importJsonInto(data, this, exclude)
+    const result = importItems(data, this, exclude)
     return result === this
       ? result
       : this.addChildren([result].flat())?.[0] ?? null
@@ -4107,6 +4108,7 @@ export class Item extends Emitter {
   static {
     registerClasses({ Item: this })
     Object.assign(this.prototype, {
+      _compactSerialize: false, // Always include the class name for items
       _name: null,
       _effects: null,
       // Whether the item can apply its matrix to its content. Exceptions are
@@ -4845,16 +4847,21 @@ export interface Item extends ItemStyleProperties {
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project, unless they are inside other items.
  *
- * In JSON, lists that start with the name of a class describe an object, and
- * `['#id']` and `['@key']` are references, the latter to definitions of the host,
- * see `paper/hosted`. `exportJson()` marks lists of plain data that look like
- * these with a leading `'Array'`, e.g. `['Array', '@home']` for `['@home']`, as
- * JSON that is written by other means has to.
+ * In JSON, a `$` marks what isn't plain data: `{ $Point: [10, 20] }` and
+ * `{ $Path: { closed: true } }` describe objects of these classes. Gradients
+ * and definitions are in the list of `{ $definitions: […], $root: … }` around
+ * the value, and `{ $: 0 }` refers to the first of them, while
+ * `{ $: 'symbol/Star' }` refers to a definition of the host, see
+ * `paper/hosted`. `exportJson()` adds another `$` to keys of plain data that
+ * start with one, which JSON that is written by other means has to do as well.
+ *
+ * JSON of versions before 1.0 needs to be converted first, with
+ * `convertJson()` of `paper/legacy`.
  *
  * @param json the JSON data to import
  * @return the imported value
  */
-export function importJson(json: string | unknown[]): unknown {
+export function importJson(json: string | object): unknown {
   return insertLayers(importJsonInto(json), getScope().project!)
 }
 
@@ -4871,11 +4878,10 @@ export function insertLayers<T>(value: T, project: Project): T {
 
 // Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJson() and Project#importJson(). The host of the target's
-// project, or else of the active one, resolves references of the form
-// `['@key']` if it has definitions, and the target keeps the fields in
-// `exclude`:
+// project, or else of the active one, resolves references to keys if it has
+// definitions, and the target keeps the fields in `exclude`:
 export function importJsonInto(
-  json: string | any[],
+  json: string | object,
   target?: Item | null,
   exclude?: Record<string, boolean>
 ): any {
@@ -4907,6 +4913,25 @@ export function importJsonInto(
       hosting?.hasDefinitions ? key => hosting.getDefinition(key) : null
     )
   )
+}
+
+// Imports the JSON data of items, see importJsonInto(), which in the form of
+// older versions reads as a list of plain data:
+export function importItems(
+  json: string | object,
+  target?: Item | null,
+  exclude?: Record<string, boolean>
+): any {
+  const result = importJsonInto(json, target, exclude)
+  if (
+    Array.isArray(result) &&
+    !result.every(item => item instanceof Item)
+  ) {
+    throw new Error(
+      `Unable to import JSON without items. Convert JSON of versions before 1.0 with convertJson() of 'paper/legacy'.`
+    )
+  }
+  return result
 }
 
 // Imports content with `style` as the project's current style, which the

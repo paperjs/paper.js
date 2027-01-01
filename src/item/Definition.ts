@@ -20,6 +20,7 @@ import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 // that they load from, and the changes that they log:
 export class Definition extends Base {
   declare _name: string | null
+  declare _compactSerialize: boolean
   // The key of the host's definition, see paper/hosted:
   declare _key: string | null | undefined
   _id: number
@@ -98,7 +99,7 @@ export class Definition extends Base {
   // Definitions that the host shares export as references to their keys:
   _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     return this._key != null
-      ? ['@' + this._key]
+      ? { $: this._key }
       : this._serializeDefinition(options, dictionary)
   }
 
@@ -109,5 +110,7 @@ export class Definition extends Base {
 
   static {
     this.prototype._name = null
+    // JSON refers to definitions, see #_serialize():
+    this.prototype._compactSerialize = true
   }
 }

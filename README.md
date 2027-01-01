@@ -92,6 +92,7 @@ The package has these entries:
 - `paper/offset` – Offsetting and outlining of plain path data, without items,
   and of path items as `offset` for `use(offset)`.
 - `paper/smoothing` – Smoothing and simplifying of plain path data.
+- `paper/legacy` – `convertJson()` for JSON that versions before 1.0 exported.
 
 ### Script Files
 

@@ -241,7 +241,7 @@ export class Line extends Base {
 
   _serialize(options: JsonOptions, dictionary: JsonDictionary) {
     const { point, vector, infinite } = this
-    return serialize([{ point, vector, infinite }], options, true, dictionary)
+    return serialize({ point, vector, infinite }, options, true, dictionary)
   }
 
   /** @private */

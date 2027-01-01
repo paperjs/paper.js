@@ -152,7 +152,7 @@ export default [
   {
     // The optional entries import the library from internal.ts or index.ts,
     // and their own modules directly:
-    files: ['src/{node,hosted,paperscript,gpu,webgpu,webgl}/**/*.ts'],
+    files: ['src/{node,hosted,legacy,paperscript,gpu,webgpu,webgl}/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',

@@ -34,7 +34,7 @@ import {
   hitTest,
   hitTestAll,
   hitTestChildren,
-  importJsonInto,
+  importItems,
   insertItems,
   insertLayers,
   registerClasses,
@@ -875,8 +875,8 @@ export class Project extends PaperScopeItem {
    * @return the exported JSON data
    */
   exportJson(options?: ExportJsonOptions & { asString?: true }): string
-  exportJson(options: ExportJsonOptions & { asString: false }): unknown[]
-  exportJson(options?: ExportJsonOptions): string | unknown[]
+  exportJson(options: ExportJsonOptions & { asString: false }): object
+  exportJson(options?: ExportJsonOptions): string | object
   exportJson(options?: ExportJsonOptions) {
     return exportJson(this, options)
   }
@@ -884,7 +884,7 @@ export class Project extends PaperScopeItem {
   /**
    * @deprecated use {@link #exportJson()} instead
    */
-  exportJSON(options?: ExportJsonOptions): string | unknown[] {
+  exportJSON(options?: ExportJsonOptions): string | object {
     deprecate(
       'Project#exportJSON() is deprecated, use Project#exportJson() instead.'
     )
@@ -895,24 +895,25 @@ export class Project extends PaperScopeItem {
    * Imports (deserializes) the stored JSON data into the project.
    * Note that the project is not cleared first. You can call
    * {@link Project#clear()} to do so. In hosted projects, references to the
-   * definitions of the host, as `['@pattern/Dots']`, import as these
-   * definitions, see {@link #host}.
+   * definitions of the host, as `{ $: 'pattern/Dots' }`, import as these
+   * definitions, see {@link #host}. JSON of versions before 1.0 needs to be
+   * converted first, with `convertJson()` of `paper/legacy`.
    *
    * @param json the JSON data to import from
    * @return the imported item
    */
-  importJson(json: string | unknown[]): Item | Item[] {
+  importJson(json: string | object): Item | Item[] {
     this.activate()
     // Provide the activeLayer as a possible target for layers, but only if
     // it's empty.
     const layer = this._activeLayer
-    const result = importJsonInto(json, layer?.isEmpty() ? layer : null)
+    const result = importItems(json, layer?.isEmpty() ? layer : null)
     return insertLayers(result, this)
   }
   /**
    * @deprecated use {@link #importJson()} instead
    */
-  importJSON(json: string | unknown[]): Item | Item[] {
+  importJSON(json: string | object): Item | Item[] {
     deprecate(
       'Project#importJSON() is deprecated, use Project#importJson() instead.'
     )
