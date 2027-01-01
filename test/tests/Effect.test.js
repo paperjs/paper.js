@@ -591,15 +591,15 @@ describe('Effect', () => {
     equals(path.previewBounds, new Rectangle(0, 0, 80, 80))
   })
 
-  test('Group effects update when zooming non-scaling stroke profiles', () => {
+  test('Group effects update when zooming non-scaling pen profiles', () => {
     const path = new Path({
       segments: [[0, 0], [200, 0]],
       strokeColor: 'black',
       strokeWidth: 10,
       strokeScaling: false,
-      strokeProfile: [
-        { offset: 0, width: 0.5, smooth: false },
-        { offset: 200, width: 2, smooth: false }
+      penProfile: [
+        { offset: 0, scale: 0.5, smooth: false },
+        { offset: 200, scale: 2, smooth: false }
       ]
     })
     const group = new Group([path])
@@ -633,9 +633,9 @@ describe('Effect', () => {
       segments: [[0, 0], [200, 0]],
       strokeColor: 'black',
       strokeWidth: 10,
-      strokeProfile: [
-        { offset: 0, width: 0.5, smooth: false },
-        { offset: 200, width: 2, smooth: false }
+      penProfile: [
+        { offset: 0, scale: 0.5, smooth: false },
+        { offset: 200, scale: 2, smooth: false }
       ]
     })
     path.addEffect({ type })
@@ -661,7 +661,7 @@ describe('Effect', () => {
       strokeColor: 'black',
       strokeWidth: 8,
       strokeScaling: false,
-      strokeProfile: [{ offset: 0, width: 1 }],
+      penProfile: [{ offset: 0, scale: 1 }],
       applyMatrix: false
     }).translate([100, 0])
     const moved = Path.rectangle({

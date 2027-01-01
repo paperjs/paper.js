@@ -1370,7 +1370,7 @@ describe('SceneSync', () => {
     equals(d2.scene.itemCount, 2, 'sharp shadow + effect output path only')
 
     // View zoom invalidates effect output so viewMatrix
-    // dependent effects (non-scaling stroke profiles) re-evaluate with a === 2:
+    // dependent effects (non-scaling pen profiles) re-evaluate with a === 2:
     const seenMatrices = []
     const viewEffect = new Effect({
       type: 'test-view-effect',
@@ -1387,9 +1387,9 @@ describe('SceneSync', () => {
       strokeColor: 'black',
       strokeWidth: 10,
       strokeScaling: false,
-      strokeProfile: [
-        { offset: 0, width: 0.5, smooth: false },
-        { offset: 200, width: 2, smooth: false }
+      penProfile: [
+        { offset: 0, scale: 0.5, smooth: false },
+        { offset: 200, scale: 2, smooth: false }
       ]
     })
     effectPath.addEffect({ type: 'test-view-effect' })

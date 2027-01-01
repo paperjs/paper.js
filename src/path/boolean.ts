@@ -29,8 +29,8 @@ import {
   getPathArea,
   getPathValues,
   getRegion,
-  getStrokeProfilePart,
-  setStrokeProfileRuns,
+  getPenProfilePart,
+  setPenProfileRuns,
   shouldInsert,
   transformItem
 } from '../internal.ts'
@@ -104,19 +104,19 @@ export function closePaths<T extends PathItem>(item: T): T {
 
 // Traces the outlines of the areas that the operator includes, see
 // traceGraph(), and returns them as paths. Where any of the operands' paths
-// has a stroke profile, each traced path takes the parts of the profiles of
+// has a pen profile, each traced path takes the parts of the profiles of
 // the paths that it runs along.
 export function tracePaths(operands: PathItem[], operator: Operator): Path[] {
   const sources = operands.map(operand => operand._getPaths())
   const hasProfiles = sources.some(paths =>
-    paths.some(path => path._strokeProfile)
+    paths.some(path => path._penProfile)
   )
   // The profile of each path and the offsets of its curves, once needed:
   const profiles: Record<number, { part: ProfilePart; offsets: number[] }> = {}
   const getProfile = (path: Path) => {
     let offset = 0
     return (profiles[path.id] ??= {
-      part: getStrokeProfilePart(path),
+      part: getPenProfilePart(path),
       offsets: path.curves.map(curve => {
         const start = offset
         offset += curve.length
@@ -134,7 +134,7 @@ export function tracePaths(operands: PathItem[], operator: Operator): Path[] {
       insert: false
     })
     if (hasProfiles) {
-      setStrokeProfileRuns(
+      setPenProfileRuns(
         path,
         traced.sources.map(({ operand, path, curve, time1, time2 }) => {
           const source = sources[operand][path]
@@ -259,8 +259,8 @@ function combinePaths(
   const combination = isUnite ? 'unite' : 'intersect'
   return list.length < 2
     ? (list[0] ?? null)
-    : list.some(item => item._getPaths().some(path => path._strokeProfile))
-      ? // The runs of stroke profiles need the items of each step:
+    : list.some(item => item._getPaths().some(path => path._penProfile))
+      ? // The runs of pen profiles need the items of each step:
         combineBalanced(
           list.map(path =>
             target._getMatrixFrom(path)
@@ -316,10 +316,10 @@ export function splitBoolean(
       } else {
         const path = new Path({ segments: piece.segments, insert: false })
         // The pieces keep the parts of the profiles of their paths:
-        if (source._strokeProfile) {
-          setStrokeProfileRuns(path, [
+        if (source._penProfile) {
+          setPenProfileRuns(path, [
             {
-              part: (parts[piece.source] ??= getStrokeProfilePart(source)),
+              part: (parts[piece.source] ??= getPenProfilePart(source)),
               start: piece.offset,
               length: path.length
             }

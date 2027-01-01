@@ -47,7 +47,7 @@ export type OutlineOptions = OffsetOptions & {
   dashAlignment?: DashAlignment
 }
 
-// A path to outline the stroke of, with the pens of its stroke profile:
+// A path to outline the stroke of, with the pens of its pen profile:
 export type StrokePath = PathValues & { pens?: StrokePens }
 
 const { min, max } = Math
@@ -82,7 +82,7 @@ export function outlineStroke(
 
 // Removes the contours of no area that the union keeps where the edges of the
 // areas lie within the tolerance of each other without meeting, as at the
-// ends of folds in stroke profiles: paths thinner than the tolerance, and
+// ends of folds in pen profiles: paths thinner than the tolerance, and
 // spikes, where a path runs out and back along itself:
 function removeHairlines(
   { paths, fillRule }: RegionValues,

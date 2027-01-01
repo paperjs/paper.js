@@ -3449,9 +3449,9 @@ describe('Path Boolean Operations', () => {
       ]
       if (hasProfiles) {
         for (const path of paths) {
-          path.strokeProfile = [
-            { offset: 0, width: 0.5 },
-            { offset: path.length / 2, width: 2 }
+          path.penProfile = [
+            { offset: 0, scale: 0.5 },
+            { offset: path.length / 2, scale: 2 }
           ]
         }
       }
@@ -3474,12 +3474,12 @@ describe('Path Boolean Operations', () => {
     }
 
     // The area and bounds of the result in the project, and the widths of its
-    // stroke profiles:
+    // pen profiles:
     const measure = (result, path) => {
       result.transform(path.parent.globalMatrix)
       const widths = (result.children ?? [result])
-        .flatMap(({ strokeProfile }) => strokeProfile ?? [])
-        .map(stop => stop.width)
+        .flatMap(({ penProfile }) => penProfile ?? [])
+        .map(stop => stop.scale)
         .sort()
       return [Math.abs(result.area), result.bounds, widths]
     }
@@ -3487,7 +3487,7 @@ describe('Path Boolean Operations', () => {
     for (const hasProfiles of [false, true]) {
       for (const options of [noInsert, { insert: false, trace: false }]) {
         const suffix = (
-          (hasProfiles ? ', with stroke profiles' : '') +
+          (hasProfiles ? ', with pen profiles' : '') +
           (options.trace === false ? ', without tracing' : '')
         )
         test(`operations give the same as without groups${suffix}`, () => {

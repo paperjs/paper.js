@@ -124,7 +124,7 @@ const contentFields: [Function, string[]][] = [
     Path,
     [
       '_segments', '_closed', '_version', '_curves', '_segmentSelection',
-      '_strokeProfile'
+      '_penProfile'
     ]
   ],
   [Group, ['_isolated', '_buffered']],

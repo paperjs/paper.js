@@ -10,39 +10,39 @@
  * All rights reserved.
  */
 
-// Stroke profiles as plain entries: the values of the pen at offsets along a
-// path, and how they change between them, see StrokeProfile.
+// Pen profiles as plain entries: the values of the pen at offsets along a
+// path, and how they change between them, see PenProfile.
 import { GEOMETRIC_EPSILON } from '../util/numerical.ts'
 
-const { floor } = Math
+const { abs, floor } = Math
 
 // The values of the pen, with their defaults where no stop sets them:
-export const penDefaults = { width: 1, aspect: 1, angle: 0 }
+export const penDefaults = { scale: 1, ratio: 1, angle: 0 }
 
 export type PenKey = keyof typeof penDefaults
 
 export const penKeys = Object.keys(penDefaults) as PenKey[]
 
-// A stop of the profile by its offset, see StrokeProfile:
+// A stop of the profile by its offset, see PenProfile:
 export type ProfileEntry = {
   offset: number
-  smooth?: boolean // Smooth unless false, as StrokeProfileStop#smooth
+  smooth?: boolean // Smooth unless false, as PenStop#smooth
 } & { [key in PenKey]?: number | null }
 
 // The values that stand in for those that entries don't set:
 export type PenFallbacks = { [key in PenKey]?: number }
 
-// A stroke profile taken off a path, see takeStrokeProfile():
+// A pen profile taken off a path, see takePenProfile():
 export type ProfilePart = {
   entries: ProfileEntry[]
   length: number
   closed: boolean
 }
 
-// A stretch of a stroke profile from an offset on, also beyond the end of
+// A stretch of a pen profile from an offset on, also beyond the end of
 // closed paths and around them, and backwards if reversed, or a gap of the
 // length between two of them, without a profile, see
-// setStrokeProfileRuns():
+// setPenProfileRuns():
 export type ProfileRun = {
   part: ProfilePart | null
   start: number
@@ -50,14 +50,14 @@ export type ProfileRun = {
   reversed?: boolean
 }
 
-// The values of the pen of a stroke profile with their first and second
+// The values of the pen of a profile with their first and second
 // derivatives along the path:
-export type PenValues = { width: number[]; aspect: number[]; angle: number[] }
+export type PenValues = { scale: number[]; ratio: number[]; angle: number[] }
 
 // The side of a step in the values that they are taken on:
 export type StepSide = 'before' | 'after'
 
-// The pens of a stroke profile: the offsets along the path where they
+// The pens of a pen profile: the offsets along the path where they
 // change, twice at steps, and their values at any offset with the first and
 // second derivatives, on the side after a step or before it:
 export type StrokePens = {
@@ -120,7 +120,7 @@ export function getProfilePens({
 // Returns the value of the stops, the entries that set it, at the offset,
 // with its first and second derivatives along the path, as [value, d1, d2],
 // or null if none sets it. Between two stops, it follows the cubic with
-// their values and slopes, see StrokeProfileStop#smooth. It wraps around the
+// their values and slopes, see PenStop#smooth. It wraps around the
 // end of closed paths, and stays as the nearest stop beyond the ends of open
 // ones. Where a step lies at the offset, `side` picks the side of it:
 function getValue(
@@ -258,6 +258,8 @@ export function getProfileEntries(
   } = {}
 ): ProfileEntry[] {
   const { entries, length, closed } = part
+  // Entries within rounding of the ends are at the ends:
+  const epsilon = GEOMETRIC_EPSILON * (length || 1)
   const stops = hasStart || hasEnd ? getStops(entries) : null
   const getEnd = (offset: number, side: StepSide) => {
     const values = setPenFallbacks(
@@ -266,7 +268,11 @@ export function getProfileEntries(
     )
     let stop: ProfileEntry | null = null
     for (const entry of entries) {
-      if (entry.offset === offset && (side === 'after' || !stop)) {
+      const distance = abs(entry.offset - offset)
+      if (
+        (distance < epsilon || closed && length - distance < epsilon) &&
+        (side === 'after' || !stop)
+      ) {
         stop = entry
       }
     }
@@ -274,16 +280,15 @@ export function getProfileEntries(
     return values
   }
 
+  const start = hasStart ? from + epsilon : from - epsilon
+  const end = hasEnd ? to - epsilon : to + epsilon
   const result: ProfileEntry[] = []
   for (const entry of entries) {
     let { offset } = entry
-    if (closed && offset < from) {
+    if (closed && offset < from - epsilon) {
       offset += length
     }
-    if (
-      (offset > from || offset === from && !hasStart) &&
-      (offset < to || offset === to && !hasEnd)
-    ) {
+    if (offset > start && offset < end) {
       result.push({ ...entry, offset: offset - from })
     }
   }

@@ -319,10 +319,10 @@ export class CompoundPath extends PathItem {
   }
 
   // @override
-  _hasStrokeProfile(): boolean {
+  _hasPenProfile(): boolean {
     return (
       !!this._style._getPaint().stroke &&
-      this._children.some(child => child._strokeProfile)
+      this._children.some(child => child._penProfile)
     )
   }
 

@@ -37,7 +37,7 @@ export {
   PathItem,
   Path,
   CompoundPath,
-  StrokeProfileStop,
+  PenStop,
   PathFlattener,
   TextItem,
   PointText,

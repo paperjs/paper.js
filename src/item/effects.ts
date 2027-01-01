@@ -192,6 +192,6 @@ function containsEffects(item: Item): boolean {
 
 function hasNonScalingProfile(item: Item): boolean {
   return item instanceof PathItem
-    ? !item.style.strokeScaling && item._hasStrokeProfile()
+    ? !item.style.strokeScaling && item._hasPenProfile()
     : !!item._children?.some(hasNonScalingProfile)
 }

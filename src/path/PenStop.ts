@@ -13,76 +13,89 @@
 import {
   Base,
   ChangeFlag,
-  penKeys,
   registerClasses,
   serialize
 } from '../internal.ts'
 import type { Path } from './Path.ts'
-import type { StrokeProfile } from './StrokeProfile.ts'
+import type { PenProfile } from './PenProfile.ts'
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
 
 /**
- * The properties that a stroke profile stop can be created from.
+ * The properties that a pen stop can be created from.
  */
-export type StrokeProfileStopProps = {
+export type PenStopProps = {
   offset?: number
-  width?: number | null
-  aspect?: number | null
+  scale?: number | null
+  ratio?: number | null
   angle?: number | null
-  smooth?: boolean
+  smooth?: boolean | null
   // JSON stores the index of stops on paths instead of their offset, see
-  // Path#strokeProfile:
+  // Path#penProfile:
   index?: number | null
 }
 
 /**
- * A stop of the stroke profile of a path, see {@link Path#strokeProfile}: the
+ * What a pen can be passed as, where a function takes one.
+ */
+export type PenStopLike = PenStop | PenStopProps
+
+// A stop of a stroke profile in JSON of 0.17:
+export type LegacyStop = {
+  index: number
+  width?: number | null
+  aspect?: number | null
+  angle?: number | null
+  smooth?: boolean
+}
+
+/**
+ * A stop of the pen profile of a path, see {@link Path#penProfile}: the
  * pen that draws its stroke at an offset along the path, an ellipse with a
- * width, an aspect and an angle. Between the stops, each of them changes along
+ * scale, a ratio and an angle. Between the stops, each of them changes along
  * the path, in curves through smooth stops and in straight lines from the
  * others, see {@link #smooth}. A stop can set only some of them, and leave the
  * others to the stops around it.
  */
-export class StrokeProfileStop extends Base {
-  // Read and written by StrokeProfile:
+export class PenStop extends Base {
+  // Read and written by PenProfile:
   _path: Path | null
   // The index of the segment before the stop plus the fraction of the arc
   // length to the next segment, once the stop is on a path. JSON stores it
-  // instead of the offset, see Path#strokeProfile:
+  // instead of the offset, see Path#penProfile:
   _index: number | null
   #offset: number
   // The values that the stop doesn't set are null:
-  #width: number | null
-  #aspect: number | null
+  #scale: number | null
+  #ratio: number | null
   #angle: number | null
-  #smooth: boolean
+  #smooth: boolean | null
   declare _compactSerialize: boolean
 
   /**
-   * Creates a stroke profile stop.
+   * Creates a pen stop.
    *
-   * @param object the properties of the stop, its `offset`, `width`,
-   *     `aspect`, `angle` and `smooth`
+   * @param object the properties of the stop, its `offset`, `scale`,
+   *     `ratio`, `angle` and `smooth`
    *
    * @example
    * var path = Path.line([20, 50], [180, 50]);
    * path.strokeColor = 'black';
    * path.strokeWidth = 10;
-   * path.strokeProfile = [
-   *     new StrokeProfileStop({ offset: 0, width: 0.5 }),
-   *     new StrokeProfileStop({ offset: 160, width: 2 })
+   * path.penProfile = [
+   *     new PenStop({ offset: 0, scale: 0.5 }),
+   *     new PenStop({ offset: 160, scale: 2 })
    * ];
    */
-  constructor(object?: StrokeProfileStopProps) {
+  constructor(object?: PenStopProps) {
     super()
-    const { index, offset, width, aspect, angle, smooth } = object ?? {}
+    const { index, offset, scale, ratio, angle, smooth } = object ?? {}
     this._path = null
     this._index = index ?? null
     this.#offset = offset ?? 0
-    this.#width = width ?? null
-    this.#aspect = aspect ?? null
+    this.#scale = scale ?? null
+    this.#ratio = ratio ?? null
     this.#angle = angle ?? null
-    this.#smooth = smooth !== false
+    this.#smooth = smooth ?? null
   }
 
   /**
@@ -90,35 +103,32 @@ export class StrokeProfileStop extends Base {
    *
    * @return a copy of the stop, without a path
    */
-  clone(): StrokeProfileStop {
-    return new StrokeProfileStop({
-      offset: this.offset,
-      width: this.#width,
-      aspect: this.#aspect,
-      angle: this.#angle,
-      smooth: this.#smooth
-    })
+  clone(): PenStop {
+    return new PenStop(this)
   }
 
   _serialize(options: JsonOptions, dictionary: JsonDictionary) {
-    const props: StrokeProfileStopProps = this._path
-      ? { index: this._index }
-      : { offset: this.#offset }
-    for (const key of penKeys) {
-      const value = this[key]
-      if (value != null) {
-        props[key] = value
-      }
+    return serialize(this._getProps(), options, true, dictionary)
+  }
+
+  // Returns the place of the stop and the values that it sets:
+  _getProps(): PenStopProps {
+    const { _index: index, scale, ratio, angle, smooth } = this
+    const props = {
+      ...(this._path ? { index } : { offset: this.#offset }),
+      scale,
+      ratio,
+      angle,
+      smooth
     }
-    if (!this.#smooth) {
-      props.smooth = false
-    }
-    return serialize(props, options, true, dictionary)
+    return Object.fromEntries(
+      Object.entries(props).filter(([, value]) => value != null)
+    )
   }
 
   // Attaches the stop to the profile of the path, at the index of its offset
-  // if it has none yet, see StrokeProfile:
-  _attach(path: Path, profile: StrokeProfile) {
+  // if it has none yet, see PenProfile:
+  _attach(path: Path, profile: PenProfile) {
     this._index ??= profile.getIndexAt(this.#offset)
     this._path = path
   }
@@ -134,7 +144,7 @@ export class StrokeProfileStop extends Base {
   }
 
   /**
-   * The path whose stroke profile the stop is part of.
+   * The path whose pen profile the stop is part of.
    */
   get path(): Path | null {
     return this._path
@@ -149,12 +159,12 @@ export class StrokeProfileStop extends Base {
    */
   get offset(): number {
     // Stops on paths are in their profiles, with an index:
-    const profile = this._path?._strokeProfile
+    const profile = this._path?._penProfile
     return profile ? profile.getOffsetAt(this._index!) : this.#offset
   }
 
   set offset(offset: number) {
-    const profile = this._path?._strokeProfile
+    const profile = this._path?._penProfile
     if (profile) {
       this._index = profile.getIndexAt(offset)
       profile.sort()
@@ -165,31 +175,31 @@ export class StrokeProfileStop extends Base {
   }
 
   /**
-   * The width of the pen at the stop, as a factor of the path's
+   * The scale of the pen at the stop, as a factor of the path's
    * {@link Style#strokeWidth}: `1` for the stroke width, `2` for twice
-   * as wide. Stops without a width leave it to the stops around them, and
+   * as wide. Stops without a scale leave it to the stops around them, and
    * without any, it is `1`.
    */
-  get width(): number | null {
-    return this.#width
+  get scale(): number | null {
+    return this.#scale
   }
 
-  set width(width: number | null) {
-    this.#width = width
+  set scale(scale: number | null) {
+    this.#scale = scale
     this.#changed()
   }
 
   /**
-   * The aspect of the pen at the stop: its height as a factor of its width,
-   * `1` for a round pen, less for a flat nib. Stops without an aspect leave
+   * The ratio of the pen at the stop: its height as a factor of its scale,
+   * `1` for a round pen, less for a flat nib. Stops without a ratio leave
    * it to the stops around them, and without any, it is `1`.
    */
-  get aspect(): number | null {
-    return this.#aspect
+  get ratio(): number | null {
+    return this.#ratio
   }
 
-  set aspect(aspect: number | null) {
-    this.#aspect = aspect
+  set ratio(ratio: number | null) {
+    this.#ratio = ratio
     this.#changed()
   }
 
@@ -209,22 +219,26 @@ export class StrokeProfileStop extends Base {
   }
 
   /**
-   * Specifies whether the values pass through the stop in a curve. Where a
-   * value rises or falls through the stop, between a smaller and a larger
-   * one, it passes it at a slant. Where it turns at the stop, as at a peak, and
-   * at the first and the last stop of an open path, it arrives and leaves
-   * flat. Between two smooth stops, a value follows a cubic from one to the
-   * other, without overshooting them. Without smoothing, the values change in
-   * straight lines to the stops on either side.
+   * Specifies whether the values pass through the stop in a curve. By default,
+   * with `null`, they do so where the path runs through the stop without a
+   * corner, and change in straight lines at corners and at the ends of open
+   * paths.
    *
-   * @default true
+   * Where a value rises or falls through a smooth stop, between a smaller and a
+   * larger one, it passes it at a slant. Where it turns at the stop, as at a
+   * peak, and at the first and the last stop, it arrives and leaves flat.
+   * Between two smooth stops, a value follows a cubic from one to the other,
+   * without overshooting them. Without smoothing, the values change in straight
+   * lines to the stops on either side.
+   *
+   * @default null
    */
-  get smooth(): boolean {
+  get smooth(): boolean | null {
     return this.#smooth
   }
 
-  set smooth(smooth: boolean) {
-    this.#smooth = !!smooth
+  set smooth(smooth: boolean | null) {
+    this.#smooth = smooth
     this.#changed()
   }
 
@@ -234,12 +248,12 @@ export class StrokeProfileStop extends Base {
    * @param stop the stop to compare with
    * @return {@true if they are equal}
    */
-  equals(stop: StrokeProfileStop): boolean {
+  equals(stop: PenStop): boolean {
     return (
       stop === this || (
-        stop instanceof StrokeProfileStop &&
-        this.#width === stop.#width &&
-        this.#aspect === stop.#aspect &&
+        stop instanceof PenStop &&
+        this.#scale === stop.#scale &&
+        this.#ratio === stop.#ratio &&
         this.#angle === stop.#angle &&
         this.#smooth === stop.#smooth && (
           this._path
@@ -251,7 +265,7 @@ export class StrokeProfileStop extends Base {
   }
 
   static {
-    registerClasses({ StrokeProfileStop: this })
+    registerClasses({ PenStop: this })
     // JSON writes the stops of paths as plain objects:
     this.prototype._compactSerialize = true
   }

@@ -789,14 +789,14 @@ describe('Hosted', () => {
     })
   })
 
-  test('Paths load their stroke profiles', () => {
+  test('Paths load their pen profiles', () => {
     const res = createHostedProject()
-    res.host.document.getItem({ name: 'circle' }).strokeProfile = [
-      { offset: 0, width: 2 }
+    res.host.document.getItem({ name: 'circle' }).penProfile = [
+      { offset: 0, scale: 2 }
     ]
     const { circle } = res.project.layers[0].children
-    equals(circle.strokeProfile.length, 1)
-    equals(circle.strokeProfile[0].width, 2)
+    equals(circle.penProfile.length, 1)
+    equals(circle.penProfile[0].scale, 2)
   })
 
   test('Items load their effects', () => {
@@ -921,7 +921,7 @@ describe('Hosted', () => {
     equals(circle.strokeColor, null, 'loaded: no stroke, as the host has it')
   })
 
-  test(`invalidate() resets a stroke profile that the host doesn't keep`, () => {
+  test(`invalidate() resets a pen profile that the host doesn't keep`, () => {
     const res = createHostedProject()
     const { project } = res
     const layer = project.layers[0]
@@ -934,16 +934,16 @@ describe('Hosted', () => {
     created.key = createdNode.id
     const nodes = [res.host.document.getItem({ name: 'circle' }), createdNode]
     for (const path of [circle, created]) {
-      path.strokeProfile = [
-        { offset: 10, width: 1 },
-        { offset: 30, width: 2 }
+      path.penProfile = [
+        { offset: 10, scale: 1 },
+        { offset: 30, scale: 2 }
       ]
       equals(
-        path.strokeProfile.map(stop => stop.offset),
+        path.penProfile.map(stop => stop.offset),
         [10, 30]
       )
     }
-    // The host changes them, and its JSON has no stroke profiles:
+    // The host changes them, and its JSON has no pen profiles:
     for (const node of nodes) {
       node.opacity = 0.5
     }
@@ -953,7 +953,7 @@ describe('Hosted', () => {
     project.invalidate(columns)
     for (const path of [circle, created]) {
       equals(path.opacity, 0.5, 'reloaded')
-      equals(path.strokeProfile, null, 'without the stroke profile')
+      equals(path.penProfile, null, 'without the pen profile')
     }
   })
 

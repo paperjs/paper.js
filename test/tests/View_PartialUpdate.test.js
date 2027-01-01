@@ -321,7 +321,7 @@ describe('View Partial Updates', () => {
   for (const width of [1, 2]) {
     let compound
     testUpdate(
-      `moving a drawn child of a compound path, stroke profile width ${width}`,
+      `moving a drawn child of a compound path, pen scale ${width}`,
       true,
       () => {
         compound.lastChild.translate(0, 10)
@@ -336,7 +336,7 @@ describe('View Partial Updates', () => {
           strokeWidth: 4
         })
         if (width !== 1) {
-          compound.firstChild.strokeProfile = [{ offset: 0, width }]
+          compound.firstChild.penProfile = [{ offset: 0, scale: width }]
         }
       }
     )

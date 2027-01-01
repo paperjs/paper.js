@@ -704,7 +704,7 @@ describe('Item Drawing', () => {
         radial: true,
         origin: [40, 10],
         destination: [80, 10],
-        aspect: 0.25
+        ratio: 0.25
       }
     })
     paper.view.update(true)
@@ -1313,7 +1313,7 @@ describe('Item Drawing', () => {
       strokeWidth: 20,
       opacity: 0.5
     })
-    path.strokeProfile = [{ offset: 0, width: 1 }]
+    path.penProfile = [{ offset: 0, scale: 1 }]
     const raster = layer.rasterize({ resolution: 72, insert: false })
     equals(raster.getPixel(10, 10), new Color(1, 0, 0, 0.5), null, {
       tolerance: 2 / 255
@@ -1331,7 +1331,7 @@ describe('Item Drawing', () => {
       opacity: 0.25,
       insert: false
     })
-    child.strokeProfile = [{ offset: 0, width: 1 }]
+    child.penProfile = [{ offset: 0, scale: 1 }]
     new Group({
       children: [child],
       effects: [{ type: 'blur', radius: 0 }]
