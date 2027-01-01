@@ -3435,4 +3435,119 @@ describe('Path Boolean Operations', () => {
     equals(path1.unite(path2).area, path1.area, null, { tolerance: 1e-8 })
     equals(path1.intersect(path2).area, path2.area, null, { tolerance: 1e-8 })
   })
+
+  describe('paths with transformed parents', () => {
+    const noInsert = { insert: false }
+
+    // Creates paths that overlap in the project, either all in the layer or
+    // each in a group of its own that keeps a matrix, or in two:
+    const createPaths = (grouped, hasProfiles) => {
+      const paths = [
+        Path.circle([100, 100], 60),
+        Path.circle([150, 100], 60),
+        Path.rectangle([90, 110], [60, 90])
+      ]
+      if (hasProfiles) {
+        for (const path of paths) {
+          path.strokeProfile = [
+            { offset: 0, width: 0.5 },
+            { offset: path.length / 2, width: 2 }
+          ]
+        }
+      }
+      if (grouped) {
+        const transforms = [
+          group => group.rotate(30, [0, 0]),
+          group => group.translate([1000, 0]).scale(2, [0, 0]),
+          group => group.scale([-3, 3], [20, 0])
+        ]
+        paths.forEach((path, i) => {
+          const group = new Group({ applyMatrix: false })
+          transforms[i](group)
+          const inner = new Group({ applyMatrix: false, parent: group })
+          inner.translate([10 * i, 5])
+          path.transform(inner.globalMatrix.inverted())
+          inner.addChild(path)
+        })
+      }
+      return paths
+    }
+
+    // The area and bounds of the result in the project, and the widths of its
+    // stroke profiles:
+    const measure = (result, path) => {
+      result.transform(path.parent.globalMatrix)
+      const widths = (result.children ?? [result])
+        .flatMap(({ strokeProfile }) => strokeProfile ?? [])
+        .map(stop => stop.width)
+        .sort()
+      return [Math.abs(result.area), result.bounds, widths]
+    }
+
+    for (const hasProfiles of [false, true]) {
+      for (const options of [noInsert, { insert: false, trace: false }]) {
+        const suffix = (
+          (hasProfiles ? ', with stroke profiles' : '') +
+          (options.trace === false ? ', without tracing' : '')
+        )
+        test(`operations give the same as without groups${suffix}`, () => {
+          const plain = createPaths(false, hasProfiles)
+          const grouped = createPaths(true, hasProfiles)
+          for (const operation of [
+            'unite', 'intersect', 'subtract', 'exclude', 'divide'
+          ]) {
+            for (const indices of [[0, 1], [2, 1], [0, 1, 2], [1, 2, 0]]) {
+              // Only divide takes no lists:
+              if (operation !== 'divide' || indices.length === 2) {
+                const operate = paths => {
+                  const [path1, ...others] = indices.map(i => paths[i])
+                  return path1[operation](
+                    others.length > 1 ? others : others[0],
+                    options
+                  )
+                }
+                const expected = operate(plain)
+                const actual = operate(grouped)
+                equals(
+                  measure(actual, grouped[indices[0]]),
+                  measure(expected, plain[indices[0]]),
+                  `${operation} ${indices}`,
+                  { tolerance: 1e-3 }
+                )
+              }
+            }
+          }
+        })
+      }
+    }
+
+    test('results are inserted into the parent of the first path', () => {
+      const [path1, path2] = createPaths(true)
+      const result = path1.intersect(path2)
+      equals(result.parent === path1.parent, true)
+      equals(
+        result
+          .localToGlobal(result.bounds.center)
+          .isInside(path2.parent.parent.bounds),
+        true
+      )
+    })
+
+    test('paths without a parent are in the coordinates of the others', () => {
+      const [path1, path2, path3] = createPaths(true)
+      const copy = path1.clone(noInsert)
+      const check = (result, expected, message) =>
+        equals(result.area, expected.area, message, { tolerance: 1e-3 })
+
+      check(path1.intersect(copy, noInsert), path1, 'second path')
+      check(copy.intersect(path1, noInsert), path1, 'first path')
+      const result = path1.intersect(path2, noInsert)
+      check(result.intersect(path1, noInsert), result, 'previous result')
+      check(
+        copy.intersect([path1, path2, path3], noInsert),
+        path1.intersect([path2, path3], noInsert),
+        'first path with a list'
+      )
+    })
+  })
 })

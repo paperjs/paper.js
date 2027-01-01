@@ -67,13 +67,18 @@ export function getLocalCopy(item: PathItem): PathItem {
 }
 
 // Returns a copy of the path item with all its matrices applied to its
-// geometry, and without curves of zero length:
+// geometry, and without curves of zero length, in the coordinates of the
+// target's parent if there is one:
 export function getAppliedCopy(
   item: PathItem,
-  options?: { simplify?: boolean }
+  options?: { simplify?: boolean },
+  target?: PathItem
 ): PathItem {
   const copy = item.clone({ insert: false }).reduce(options)
-  return transformItem(copy, null, { recursively: true, setApplyMatrix: true })
+  return transformItem(copy, target?._getMatrixFrom(item) ?? null, {
+    recursively: true,
+    setApplyMatrix: true
+  })
 }
 
 // Closes the open paths of the path item with straight lines, as filling
@@ -216,14 +221,16 @@ export function traceBoolean(
     // compound path with the even-odd rule:
     const compound = new CompoundPath(Item.NO_INSERT)
     compound.fillRule = 'evenodd'
-    for (const item of [path1, ...path2]) {
+    const items = [path1, ...path2]
+    const target = getTarget(items)
+    for (const item of items) {
       compound.addChildren(
-        tracePaths([getOperand(item)], booleanOperators.unite)
+        tracePaths([getOperand(item, target)], booleanOperators.unite)
       )
     }
     paths = tracePaths([compound], booleanOperators.unite)
   } else {
-    const operand2 = combinePaths(path2, operation)
+    const operand2 = combinePaths(path1, path2, operation)
     // Without other paths, each operation resolves the path on its own:
     paths = tracePaths(
       getOperands(path1, operand2),
@@ -233,17 +240,20 @@ export function traceBoolean(
   return createResult(paths, { simplify: true }, path1, path2, options)
 }
 
-// Combines a list of paths into the one path that path1 is operated on
+// Combines a list of paths into the one path that the item is operated on
 // with, see uniteRegions() and combineBalanced(). To subtract them, we subtract
 // their union.
 function combinePaths(
+  item: PathItem,
   paths: PathItem | PathItem[] | null | undefined,
   operation: BooleanOperation
 ): PathItem | null {
   const list = [paths ?? []].flat()
   const { booleanOperators, combineBalanced, traceRegions, uniteRegions } =
     getFeature('boolean')
-  const getOperandRegion = (path: PathItem) => getRegion(getOperand(path))
+  const target = getTarget([item, ...list])
+  const getOperandRegion = (path: PathItem) =>
+    getRegion(getOperand(path, target))
   // Besides those, only intersect combines several paths:
   const isUnite = operation === 'unite' || operation === 'subtract'
   const combination = isUnite ? 'unite' : 'intersect'
@@ -252,7 +262,11 @@ function combinePaths(
     : list.some(item => item._getPaths().some(path => path._strokeProfile))
       ? // The runs of stroke profiles need the items of each step:
         combineBalanced(
-          list,
+          list.map(path =>
+            target._getMatrixFrom(path)
+              ? getAppliedCopy(path, {}, target)
+              : path
+          ),
           (path1: PathItem, path2: PathItem) =>
             traceBoolean(path1, path2, combination, { insert: false }),
           isUnite ? (path: PathItem) => path.bounds : undefined
@@ -277,7 +291,7 @@ export function splitBoolean(
   options?: BooleanOptions
 ): PathItem {
   const operand1 = getAppliedCopy(path1, { simplify: true })
-  const operand2 = combinePaths(path2, operation)
+  const operand2 = combinePaths(path1, path2, operation)
   const sources = operand1._getPaths()
   const parts: Record<number, ProfilePart> = {}
   const paths: Path[] = []
@@ -286,7 +300,7 @@ export function splitBoolean(
     getRegion(operand1).paths,
     // Without a second path, all pieces lie outside of it:
     operand2
-      ? getRegion(getAppliedCopy(operand2, { simplify: true }))
+      ? getRegion(getAppliedCopy(operand2, { simplify: true }, path1))
       : { fillRule: 'nonzero', paths: [] }
   )
   for (const piece of pieces) {
@@ -385,9 +399,17 @@ export function getOperands(
   path1: PathItem,
   path2?: PathItem | null
 ): PathItem[] {
-  return path2 ? [getOperand(path1), getOperand(path2)] : [getOperand(path1)]
+  return path2
+    ? [getOperand(path1), getOperand(path2, path1)]
+    : [getOperand(path1)]
 }
 
-function getOperand(item: PathItem): PathItem {
-  return closePaths(getAppliedCopy(item, { simplify: true }))
+function getOperand(item: PathItem, target?: PathItem): PathItem {
+  return closePaths(getAppliedCopy(item, { simplify: true }, target))
+}
+
+// Returns the path whose parent's coordinates the operation takes place in,
+// see Item#_getMatrixFrom():
+function getTarget(items: PathItem[]): PathItem {
+  return items.find(item => item._parent) ?? items[0]
 }

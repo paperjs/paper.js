@@ -396,6 +396,10 @@ export abstract class PathItem extends Item {
    * of {@link CurveLocation} objects. {@link CompoundPath} items are also
    * supported.
    *
+   * The paths are intersected as they appear in the project, also if their
+   * parents are transformed. Paths without a parent are taken in the
+   * coordinates of the other path's parent.
+   *
    * @param path the other item to find the intersections with
    * @param include a callback function that can be used to
    *     filter out undesired locations right while they are collected. When
@@ -1539,6 +1543,11 @@ export abstract class PathItem extends Item {
    * the result covers the areas inside any of them or this path. Each
    * path keeps its own fill rule.
    *
+   * As in all boolean operations, the paths are combined as they appear in
+   * the project, also if their parents are transformed, and the result is in
+   * the coordinates of this path's parent. Paths without a parent are taken
+   * in the coordinates of the first path that has one.
+   *
    * @option [options.insert=settings.insertItems] {Boolean} whether the
    *     resulting item should be inserted into the scene graph. It is placed
    *     in the parent of this path, right above the topmost of the involved
@@ -2035,7 +2044,7 @@ export function getPathIntersections(
   const matrix1 = path1._matrix._orNullIfIdentity()
   const matrix2 = self
     ? matrix1
-    : (matrix ?? path2._matrix)._orNullIfIdentity()
+    : (matrix ?? path2._getMatrixIn(path1))._orNullIfIdentity()
   if (!self) {
     // First check the bounds of the two paths. If they don't intersect,
     // we don't need to iterate through their curves. Bounds that only

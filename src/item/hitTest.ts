@@ -312,7 +312,7 @@ export function intersectsItem(
   const path1 = item1._asPathItem()
   const path2 = item2._asPathItem()
   const matrix1 = path1._matrix
-  const matrix2 = matrix ?? path2._matrix
+  const matrix2 = matrix ?? item2._getMatrixIn(item1)
 
   // Checks whether a point of any of the path's sub-paths lies inside
   // the other path, which then contains it, as the outlines don't cross:
@@ -336,7 +336,7 @@ export function intersectsItem(
   // Tell getPathIntersections() to return as soon as some intersections are
   // found, because all we care for here is there are some or none:
   return (
-    getPathIntersections(path1, path2, null, matrix, true).length > 0 ||
+    getPathIntersections(path1, path2, null, matrix2, true).length > 0 ||
     contains(path2, matrix2, path1, matrix1) ||
     contains(path1, matrix1, path2, matrix2)
   )
