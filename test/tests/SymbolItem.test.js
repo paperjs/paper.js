@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 
-import { describe } from 'vitest'
+import { describe, expect } from 'vitest'
 import paper, {
   CompoundPath,
   Group,
@@ -725,6 +725,48 @@ describe('Symbol & Placed Symbol', () => {
       shadowOffset: [0, 20]
     })
     equals(other.previewBounds, new Rectangle(45, 45, 10, 30))
+  })
+
+  test('Symbols cannot be placed inside themselves', () => {
+    const createDefinition = () =>
+      new SymbolDefinition(new Group(Path.circle([0, 0], 10)))
+    const first = createDefinition()
+    const second = createDefinition()
+    const message = 'Unable to use a definition inside itself.'
+    const placed = first.place()
+    expect(() => first.item.addChild(placed)).toThrow(message)
+    equals(first.item.children.length, 1, 'the definition stays as it is')
+    equals(placed.parent === paper.project.activeLayer, true)
+    // In a group:
+    const group = new Group(placed)
+    expect(() => first.item.addChild(group)).toThrow(message)
+    expect(() => placed.insertAbove(first.item.firstChild)).toThrow(message)
+    // Through another symbol:
+    const inner = second.place()
+    first.item.addChild(inner)
+    expect(() => second.item.addChild(placed)).toThrow(message)
+    // By changing the definition of a symbol item, or the item of a definition:
+    expect(() => {
+      inner.definition = first
+    }).toThrow(message)
+    equals(inner.definition === second, true)
+    const { item } = second
+    expect(() => {
+      second.item = group
+    }).toThrow(message)
+    equals(second.item === item, true)
+    equals(group.parent === paper.project.activeLayer, true)
+    equals(placed.bounds, new Rectangle(-10, -10, 20, 20))
+  })
+
+  test('Symbols can be placed more than once inside others', () => {
+    const inner = new SymbolDefinition(Path.circle([0, 0], 10))
+    const outer = new SymbolDefinition(new Group(inner.place()))
+    outer.item.addChild(inner.place([20, 0]))
+    outer.item.firstChild.bringToFront()
+    outer.item.firstChild.definition = inner
+    outer.item = new Group([inner.place(), inner.place([40, 0])])
+    equals(outer.place().bounds, new Rectangle(-10, -10, 60, 20))
   })
 
   test('SymbolDefinition#equals() checks instance type', () => {

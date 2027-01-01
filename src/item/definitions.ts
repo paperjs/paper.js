@@ -83,3 +83,28 @@ export function getColors(item: Item, includeLinked = false): Color[] {
   }
   return colors
 }
+
+// Throws if the items use the definition that holds the owner, if any, as it
+// would then draw itself without end. `placed` is the definition that the owner
+// is about to place:
+export function checkCycle(
+  owner: Item,
+  items: Item[],
+  placed?: HostDefinition
+) {
+  let root = owner
+  while (root._parent) {
+    root = root._parent
+  }
+  // Only items in definitions need the search:
+  const definition = root._symbol as HostDefinition | null | undefined
+  if (definition) {
+    const used = new Set<HostDefinition>(placed ? [placed] : [])
+    for (const item of items) {
+      addDefinitions(used, item)
+    }
+    if (used.has(definition)) {
+      throw new Error('Unable to use a definition inside itself.')
+    }
+  }
+}
