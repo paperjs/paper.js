@@ -44,7 +44,7 @@ declare namespace paper {
     type PathItem = core.PathItem;
     type Path = core.Path;
     type CompoundPath = core.CompoundPath;
-    type StrokeProfileStop = core.StrokeProfileStop;
+    type PenStop = core.PenStop;
     type PathFlattener = core.PathFlattener;
     type TextItem = core.TextItem;
     type PointText = core.PointText;

@@ -22,13 +22,13 @@ export { offsetPath };
 export type { OffsetOptions } from './offset.ts';
 export type { OutlineOptions } from './outline.ts';
 /**
- * A stop of the stroke profile of a path: the pen that draws its stroke at an
- * offset along it, an ellipse with a width, an aspect and an angle, as with
- * {@link Path#strokeProfile}.
+ * A stop of the pen profile of a path: the pen that draws its stroke at an
+ * offset along it, an ellipse with a scale, a ratio and an angle, as with
+ * {@link Path#penProfile}.
  */
 export type ProfileStop = ProfileEntry;
 /**
- * A path to outline, with the stops of its stroke profile, if it has one.
+ * A path to outline, with the stops of its pen profile, if it has one.
  */
 export type ProfilePath = PathValues & {
     profile?: ProfileStop[];
@@ -55,7 +55,7 @@ export declare namespace offset {
  * Returns the outline of the strokes of the paths, as the region that they
  * cover.
  *
- * @param paths the paths to outline, each with its stroke profile as
+ * @param paths the paths to outline, each with its pen profile as
  *     `profile`, if it has one
  * @param options the width of the strokes, their join, cap and miter limit,
  *     and their dashes as a dash array with its offset and alignment, as with

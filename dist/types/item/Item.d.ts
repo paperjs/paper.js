@@ -632,7 +632,7 @@ export declare class Item extends Emitter {
      *   (`10`).
      * - `outline`: outlines the strokes of the paths as filled areas next to
      *   their fills, see {@link PathItem#outline()}, following their
-     *   {@link Path#strokeProfile}.
+     *   {@link Path#penProfile}.
      *
      * @example {@paperscript}
      * var path = Path.star({

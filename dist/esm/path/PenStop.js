@@ -9,53 +9,53 @@
  *
  * All rights reserved.
  */
-import { Base, ChangeFlag, penKeys, registerClasses, serialize } from "../internal.js";
+import { Base, ChangeFlag, registerClasses, serialize } from "../internal.js";
 /**
- * A stop of the stroke profile of a path, see {@link Path#strokeProfile}: the
+ * A stop of the pen profile of a path, see {@link Path#penProfile}: the
  * pen that draws its stroke at an offset along the path, an ellipse with a
- * width, an aspect and an angle. Between the stops, each of them changes along
+ * scale, a ratio and an angle. Between the stops, each of them changes along
  * the path, in curves through smooth stops and in straight lines from the
  * others, see {@link #smooth}. A stop can set only some of them, and leave the
  * others to the stops around it.
  */
-export class StrokeProfileStop extends Base {
-    // Read and written by StrokeProfile:
+export class PenStop extends Base {
+    // Read and written by PenProfile:
     _path;
     // The index of the segment before the stop plus the fraction of the arc
     // length to the next segment, once the stop is on a path. JSON stores it
-    // instead of the offset, see Path#strokeProfile:
+    // instead of the offset, see Path#penProfile:
     _index;
     #offset;
     // The values that the stop doesn't set are null:
-    #width;
-    #aspect;
+    #scale;
+    #ratio;
     #angle;
     #smooth;
     /**
-     * Creates a stroke profile stop.
+     * Creates a pen stop.
      *
-     * @param object the properties of the stop, its `offset`, `width`,
-     *     `aspect`, `angle` and `smooth`
+     * @param object the properties of the stop, its `offset`, `scale`,
+     *     `ratio`, `angle` and `smooth`
      *
      * @example
      * var path = Path.line([20, 50], [180, 50]);
      * path.strokeColor = 'black';
      * path.strokeWidth = 10;
-     * path.strokeProfile = [
-     *     new StrokeProfileStop({ offset: 0, width: 0.5 }),
-     *     new StrokeProfileStop({ offset: 160, width: 2 })
+     * path.penProfile = [
+     *     new PenStop({ offset: 0, scale: 0.5 }),
+     *     new PenStop({ offset: 160, scale: 2 })
      * ];
      */
     constructor(object) {
         super();
-        const { index, offset, width, aspect, angle, smooth } = object ?? {};
+        const { index, offset, scale, ratio, angle, smooth } = object ?? {};
         this._path = null;
         this._index = index ?? null;
         this.#offset = offset ?? 0;
-        this.#width = width ?? null;
-        this.#aspect = aspect ?? null;
+        this.#scale = scale ?? null;
+        this.#ratio = ratio ?? null;
         this.#angle = angle ?? null;
-        this.#smooth = smooth !== false;
+        this.#smooth = smooth ?? null;
     }
     /**
      * Returns a copy of the stop, without a path.
@@ -63,31 +63,25 @@ export class StrokeProfileStop extends Base {
      * @return a copy of the stop, without a path
      */
     clone() {
-        return new StrokeProfileStop({
-            offset: this.offset,
-            width: this.#width,
-            aspect: this.#aspect,
-            angle: this.#angle,
-            smooth: this.#smooth
-        });
+        return new PenStop(this);
     }
     _serialize(options, dictionary) {
-        const props = this._path
-            ? { index: this._index }
-            : { offset: this.#offset };
-        for (const key of penKeys) {
-            const value = this[key];
-            if (value != null) {
-                props[key] = value;
-            }
-        }
-        if (!this.#smooth) {
-            props.smooth = false;
-        }
-        return serialize(props, options, true, dictionary);
+        return serialize(this._getProps(), options, true, dictionary);
+    }
+    // Returns the place of the stop and the values that it sets:
+    _getProps() {
+        const { _index: index, scale, ratio, angle, smooth } = this;
+        const props = {
+            ...(this._path ? { index } : { offset: this.#offset }),
+            scale,
+            ratio,
+            angle,
+            smooth
+        };
+        return Object.fromEntries(Object.entries(props).filter(([, value]) => value != null));
     }
     // Attaches the stop to the profile of the path, at the index of its offset
-    // if it has none yet, see StrokeProfile:
+    // if it has none yet, see PenProfile:
     _attach(path, profile) {
         this._index ??= profile.getIndexAt(this.#offset);
         this._path = path;
@@ -101,7 +95,7 @@ export class StrokeProfileStop extends Base {
         this._path?._changed(ChangeFlag.STROKE);
     }
     /**
-     * The path whose stroke profile the stop is part of.
+     * The path whose pen profile the stop is part of.
      */
     get path() {
         return this._path;
@@ -115,11 +109,11 @@ export class StrokeProfileStop extends Base {
      */
     get offset() {
         // Stops on paths are in their profiles, with an index:
-        const profile = this._path?._strokeProfile;
+        const profile = this._path?._penProfile;
         return profile ? profile.getOffsetAt(this._index) : this.#offset;
     }
     set offset(offset) {
-        const profile = this._path?._strokeProfile;
+        const profile = this._path?._penProfile;
         if (profile) {
             this._index = profile.getIndexAt(offset);
             profile.sort();
@@ -130,28 +124,28 @@ export class StrokeProfileStop extends Base {
         }
     }
     /**
-     * The width of the pen at the stop, as a factor of the path's
+     * The scale of the pen at the stop, as a factor of the path's
      * {@link Style#strokeWidth}: `1` for the stroke width, `2` for twice
-     * as wide. Stops without a width leave it to the stops around them, and
+     * as wide. Stops without a scale leave it to the stops around them, and
      * without any, it is `1`.
      */
-    get width() {
-        return this.#width;
+    get scale() {
+        return this.#scale;
     }
-    set width(width) {
-        this.#width = width;
+    set scale(scale) {
+        this.#scale = scale;
         this.#changed();
     }
     /**
-     * The aspect of the pen at the stop: its height as a factor of its width,
-     * `1` for a round pen, less for a flat nib. Stops without an aspect leave
+     * The ratio of the pen at the stop: its height as a factor of its scale,
+     * `1` for a round pen, less for a flat nib. Stops without a ratio leave
      * it to the stops around them, and without any, it is `1`.
      */
-    get aspect() {
-        return this.#aspect;
+    get ratio() {
+        return this.#ratio;
     }
-    set aspect(aspect) {
-        this.#aspect = aspect;
+    set ratio(ratio) {
+        this.#ratio = ratio;
         this.#changed();
     }
     /**
@@ -168,21 +162,25 @@ export class StrokeProfileStop extends Base {
         this.#changed();
     }
     /**
-     * Specifies whether the values pass through the stop in a curve. Where a
-     * value rises or falls through the stop, between a smaller and a larger
-     * one, it passes it at a slant. Where it turns at the stop, as at a peak, and
-     * at the first and the last stop of an open path, it arrives and leaves
-     * flat. Between two smooth stops, a value follows a cubic from one to the
-     * other, without overshooting them. Without smoothing, the values change in
-     * straight lines to the stops on either side.
+     * Specifies whether the values pass through the stop in a curve. By default,
+     * with `null`, they do so where the path runs through the stop without a
+     * corner, and change in straight lines at corners and at the ends of open
+     * paths.
      *
-     * @default true
+     * Where a value rises or falls through a smooth stop, between a smaller and a
+     * larger one, it passes it at a slant. Where it turns at the stop, as at a
+     * peak, and at the first and the last stop, it arrives and leaves flat.
+     * Between two smooth stops, a value follows a cubic from one to the other,
+     * without overshooting them. Without smoothing, the values change in straight
+     * lines to the stops on either side.
+     *
+     * @default null
      */
     get smooth() {
         return this.#smooth;
     }
     set smooth(smooth) {
-        this.#smooth = !!smooth;
+        this.#smooth = smooth;
         this.#changed();
     }
     /**
@@ -192,16 +190,16 @@ export class StrokeProfileStop extends Base {
      * @return {@true if they are equal}
      */
     equals(stop) {
-        return (stop === this || (stop instanceof StrokeProfileStop &&
-            this.#width === stop.#width &&
-            this.#aspect === stop.#aspect &&
+        return (stop === this || (stop instanceof PenStop &&
+            this.#scale === stop.#scale &&
+            this.#ratio === stop.#ratio &&
             this.#angle === stop.#angle &&
             this.#smooth === stop.#smooth && (this._path
             ? this._index === stop._index
             : this.#offset === stop.#offset)));
     }
     static {
-        registerClasses({ StrokeProfileStop: this });
+        registerClasses({ PenStop: this });
         // JSON writes the stops of paths as plain objects:
         this.prototype._compactSerialize = true;
     }

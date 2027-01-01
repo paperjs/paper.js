@@ -845,7 +845,7 @@ function setSegmentsData(item, node) {
         }
     }
 }
-// Restores the item that svgExport wrote as what its effects and stroke profile
+// Restores the item that svgExport wrote as what its effects and pen profile
 // draw, from its JSON, unless another editor changed what it wrote since:
 function restoreItem(node, options) {
     const json = node.getAttribute('data-paper-item');

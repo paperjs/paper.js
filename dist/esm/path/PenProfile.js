@@ -9,12 +9,15 @@
  *
  * All rights reserved.
  */
-import { CURVETIME_EPSILON, ChangeFlag, GEOMETRIC_EPSILON, StrokeProfileStop, clamp, getPenAt, getPenFallbacks, getProfileEntries, modulo, penDefaults, penKeys, setPenFallbacks } from "../internal.js";
-const { abs, floor, min } = Math;
+import { CURVETIME_EPSILON, GEOMETRIC_EPSILON, PenStop, clamp, getPenAt, getPenFallbacks, getProfileEntries, modulo, penDefaults, penKeys, setPenFallbacks } from "../internal.js";
+const { PI, abs, cos, floor, max, min, round } = Math;
 const tMin = CURVETIME_EPSILON;
 const tMax = 1 - tMin;
+// Directions of less than 5 degrees apart go on in the same one, as in fonts,
+// where the rounding of short handles to the grid turns them by a few degrees:
+const smoothCosine = cos(5 * PI / 180);
 /**
- * The stroke profile of a path, see {@link Path#strokeProfile}. Each stop
+ * The pen profile of a path, see {@link Path#penProfile}. Each stop
  * keeps its position as the index of the segment before it plus the fraction
  * of the arc length to the next segment, so that it stays between the same
  * segments when they move. The path updates the indices when it inserts,
@@ -24,18 +27,16 @@ const tMax = 1 - tMin;
  *
  * @private
  */
-export class StrokeProfile {
+export class PenProfile {
     #path;
     _stops;
     constructor(path, stops) {
         this.#path = path;
         this._stops = stops.map(value => {
-            const stop = value instanceof StrokeProfileStop
-                ? value._path && value._path !== path
-                    ? value.clone()
-                    : value
-                : new StrokeProfileStop(value);
-            if (stop._path !== path) {
+            const isOwn = (value instanceof PenStop &&
+                (!value._path || value._path === path));
+            const stop = isOwn ? value : new PenStop(value);
+            if (!stop._path) {
                 stop._attach(path, this);
             }
             return stop;
@@ -46,25 +47,20 @@ export class StrokeProfile {
     // before it plus the fraction of the arc length to the next segment.
     // Offsets wrap around closed paths, and stay within open ones:
     getIndexAt(offset) {
-        const path = this.#path;
-        const { length } = path;
-        offset = path._closed
-            ? length
-                ? modulo(offset, length)
-                : 0
-            : clamp(offset, 0, length);
-        const location = path.getLocationAt(offset);
-        if (location) {
-            const { time } = location;
-            const curveLength = location.curve.length;
-            // Locations on paths have indices:
-            return (location.index + (time < tMin || !curveLength
-                ? 0
-                : time > tMax
-                    ? 1
-                    : location.curveOffset / curveLength));
+        const { _closed: closed, curves, length } = this.#path;
+        const last = curves.length - 1;
+        let rest = closed ? modulo(offset, length || 1) : clamp(offset, 0, length);
+        let index = 0;
+        while (rest && index < last && rest >= curves[index].length) {
+            rest -= curves[index++].length;
         }
-        return path.curves.length;
+        const fraction = rest / (curves[index]?.length || 1);
+        // Offsets within rounding of segments are at the segments:
+        return (index + (fraction < tMin
+            ? 0
+            : fraction > tMax
+                ? 1
+                : fraction));
     }
     getOffsetAt(index) {
         const { curves } = this.#path;
@@ -77,20 +73,28 @@ export class StrokeProfile {
             ? offset + (index - i) * curves[i].length
             : offset;
     }
+    // Returns the stops at the segment of the index, within rounding. At the
+    // start of closed paths, the ones at their end come first:
+    getStopsAt(index) {
+        const { _closed: closed, _segments: segments } = this.#path;
+        const getStops = (index) => this._stops.filter(stop => abs(stop._index - index) < GEOMETRIC_EPSILON);
+        return closed && !index
+            ? [...getStops(segments.length), ...getStops(0)]
+            : getStops(index);
+    }
+    // Checks whether the values ease at the index by default, which they do where
+    // the path runs through it without a corner:
+    isSmoothAt(index) {
+        const { _segments: segments } = this.#path;
+        const i = round(index);
+        const { previous, next, curve } = segments[i % segments.length];
+        const tangent1 = previous?.curve?.getTangentAtTime(1);
+        const tangent2 = next && curve?.getTangentAtTime(0);
+        return (abs(index - i) > GEOMETRIC_EPSILON ||
+            !!tangent1 && !!tangent2 && tangent1.dot(tangent2) > smoothCosine);
+    }
     sort() {
         this._stops.sort((a, b) => a._index - b._index);
-    }
-    // Keeps the stops that the callback returns true for, and lets go of the
-    // others:
-    filter(callback) {
-        const path = this.#path;
-        const stops = this._stops.filter(callback);
-        this.release(stops);
-        this._stops = stops;
-        if (!stops.length) {
-            path._strokeProfile = null;
-        }
-        path._changed(ChangeFlag.STROKE);
     }
     // Lets go of the stops that aren't among the given ones, which keep their
     // offsets:
@@ -116,10 +120,16 @@ export class StrokeProfile {
         // Its first segment's index after the insertion:
         const start = divided < index ? divided : divided + amount;
         if (count) {
+            // The offset and the length of the divided curve:
+            const offset = this.getOffsetAt(max(start, 0));
+            let length = 0;
+            for (let i = 0; i <= amount; i++) {
+                length += path.curves[(start + i) % path.curves.length]?.length ?? 0;
+            }
             for (const stop of this._stops) {
                 const x = stop._index;
                 if (divided >= 0 && x > divided && x < divided + 1) {
-                    stop._index = getSpanIndex(path, start, amount + 1, x - divided);
+                    stop._index = this.getIndexAt(offset + (x - divided) * length);
                 }
                 else if (x >= index) {
                     stop._index = x + amount;
@@ -137,44 +147,34 @@ export class StrokeProfile {
         const count = path._segments.length;
         const closed = path._closed;
         const amount = end - start;
-        const { curves } = path;
         // The segment before the removed ones, and its index after:
         const before = closed ? (start + count - 1) % count : start - 1;
         const index = before < start ? before : before - amount;
-        const span = amount + 1;
-        function isKept(stop) {
+        const from = this.getOffsetAt(max(before, 0));
+        // Returns how far along the path the index lies from the segment before:
+        const getDistance = (index) => {
+            const distance = this.getOffsetAt(index) - from;
+            return distance < 0 ? distance + path.length : distance;
+        };
+        const total = getDistance(closed ? end % count : end) || path.length;
+        const stops = this._stops.filter(({ _index: x }) => closed
+            ? amount < count
+            : start
+                ? end < count || x <= before
+                : x >= end);
+        for (const stop of stops) {
             const x = stop._index;
-            return closed
-                ? amount < count
-                : start
-                    ? end < count || x <= before
-                    : x >= end;
-        }
-        this.filter(isKept);
-        for (const stop of this._stops) {
-            const x = stop._index;
-            // How far the stop lies from the segment before:
+            // How many segments the stop lies from the segment before:
             const d = closed ? modulo(x - before, count) : x - before;
-            if (before >= 0 && d > 0 && d < span) {
-                let position = 0;
-                let total = 0;
-                for (let j = 0; j < span; j++) {
-                    const { length } = curves[(before + j) % curves.length];
-                    if (j < floor(d)) {
-                        position += length;
-                    }
-                    else if (j === floor(d)) {
-                        position += (d - j) * length;
-                    }
-                    total += length;
-                }
-                stop._index = index + (total ? position / total : d / span);
+            if (before >= 0 && d > 0 && d < amount + 1) {
+                stop._index = (index +
+                    (total ? getDistance(x) / total : d / (amount + 1)));
             }
             else if (x >= end) {
                 stop._index = x - amount;
             }
         }
-        this.sort();
+        path.penProfile = stops;
     }
     // Moves the stops after the segments were reversed, see Path#reverse():
     reverse() {
@@ -191,13 +191,13 @@ export class StrokeProfile {
     }
 }
 /**
- * Returns the pen of the path's stroke profile at the offset, see
- * {@link Path#getStrokeProfileAt()}.
+ * Returns the pen of the path's pen profile at the offset, see
+ * {@link Path#getPenAt()}.
  *
  * @private
  */
-export function getStrokeProfileAt(path, offset) {
-    return new StrokeProfileStop(setPenFallbacks(getPenAt(getStrokeProfilePart(path), offset, 'after'), penDefaults));
+export function getPenProfileAt(path, offset) {
+    return new PenStop(setPenFallbacks(getPenAt(getPenProfilePart(path), offset, 'after'), penDefaults));
 }
 /**
  * Returns the stops of the profiles of two paths with the same segments,
@@ -208,11 +208,11 @@ export function getStrokeProfileAt(path, offset) {
  *
  * @private
  */
-export function interpolateStrokeProfiles(from, to, factor) {
+export function interpolatePenProfiles(from, to, factor) {
     const paths = [from, to];
-    const parts = paths.map(path => getStrokeProfilePart(path));
+    const parts = paths.map(path => getPenProfilePart(path));
     const stops = paths
-        .flatMap(path => path._strokeProfile?._stops ?? [])
+        .flatMap(path => path._penProfile?._stops ?? [])
         .sort((a, b) => a._index - b._index);
     const result = [];
     for (let i = 0, l = stops.length; i < l;) {
@@ -222,11 +222,11 @@ export function interpolateStrokeProfiles(from, to, factor) {
             group.push(stops[i++]);
         }
         const isStep = paths.some(path => group.filter(stop => stop._path === path).length > 1);
-        const smooth = group.every(stop => stop.smooth);
+        const smooth = group.every(({ _path: path, _index: index, smooth }) => (smooth ?? path._penProfile.isSmoothAt(index)));
         const sides = isStep ? ['before', 'after'] : ['after'];
         for (const side of sides) {
             const [values1, values2] = paths.map((path, j) => {
-                const offset = path._strokeProfile?.getOffsetAt(index) ?? 0;
+                const offset = path._penProfile?.getOffsetAt(index) ?? 0;
                 return getPenAt(parts[j], offset, side);
             });
             const stop = { index, smooth };
@@ -245,41 +245,41 @@ export function interpolateStrokeProfiles(from, to, factor) {
     return result;
 }
 /**
- * Takes the stroke profile off the path, as entries by offset, for the
- * methods that move it by offsets, see {@link setStrokeProfileRuns()}.
+ * Takes the pen profile off the path, as entries by offset, for the
+ * methods that move it by offsets, see {@link setPenProfileRuns()}.
  *
  * @private
  */
-export function takeStrokeProfile(path) {
-    const part = getStrokeProfilePart(path);
-    if (path._strokeProfile) {
-        path.strokeProfile = null;
+export function takePenProfile(path) {
+    const part = getPenProfilePart(path);
+    if (path._penProfile) {
+        path.penProfile = null;
     }
     return part;
 }
 /**
- * Returns the stroke profile of the path as entries by offset, for the
+ * Returns the pen profile of the path as entries by offset, for the
  * methods that build other paths from parts of it, see
- * {@link setStrokeProfileRuns()}.
+ * {@link setPenProfileRuns()}.
  *
  * @private
  */
-export function getStrokeProfilePart(path) {
+export function getPenProfilePart(path) {
     return {
-        entries: getStrokeProfileEntries(path),
+        entries: getPenProfileEntries(path),
         length: path.length,
         closed: path._closed
     };
 }
 /**
- * Sets the stroke profile of the path from runs of the profiles of paths,
+ * Sets the pen profile of the path from runs of the profiles of paths,
  * which follow each other all along the path, as it follows these paths.
  * Where a run meets another one that doesn't continue it, or ends within
  * its profile, it keeps its values there as a stop.
  *
  * @private
  */
-export function setStrokeProfileRuns(path, runs) {
+export function setPenProfileRuns(path, runs) {
     const closed = path._closed;
     const fallbacks = getPenFallbacks(runs);
     // Checks whether the second run goes on where the first one ends:
@@ -341,7 +341,8 @@ export function setStrokeProfileRuns(path, runs) {
     }
     // Stops where the last run continues into the first are in both:
     if (isCyclic && count > 1) {
-        while (entries.length && entries.at(-1).offset >= offset) {
+        const end = offset - GEOMETRIC_EPSILON * offset;
+        while (entries.length && entries.at(-1).offset > end) {
             entries.pop();
         }
     }
@@ -355,37 +356,27 @@ export function setStrokeProfileRuns(path, runs) {
         entries.unshift({ ...entries.pop(), offset: 0 });
     }
     // Runs of paths without profiles only leave the path without one:
-    path.strokeProfile = runs.some(run => run.part?.entries.length)
+    path.penProfile = runs.some(run => run.part?.entries.length)
         ? entries
         : null;
+    // The entries tell where the values ease, but where the path still does so
+    // by default, they can go on following it:
+    const profile = path._penProfile;
+    for (const stop of profile?._stops ?? []) {
+        if (stop.smooth === profile.isSmoothAt(stop._index)) {
+            stop.smooth = null;
+        }
+    }
 }
-// Returns the stops of the path as { offset, width, aspect, angle, smooth }
+// Returns the stops of the path as { offset, scale, ratio, angle, smooth }
 // entries in order:
-export function getStrokeProfileEntries(path) {
-    return (path._strokeProfile?._stops ?? []).map(stop => ({
+export function getPenProfileEntries(path) {
+    const profile = path._penProfile;
+    return (profile?._stops ?? []).map(stop => ({
         offset: stop.offset,
-        width: stop.width,
-        aspect: stop.aspect,
+        scale: stop.scale,
+        ratio: stop.ratio,
         angle: stop.angle,
-        smooth: stop.smooth
+        smooth: stop.smooth ?? profile.isSmoothAt(stop._index)
     }));
-}
-// Returns the index at the fraction of the length of the curves from the
-// one at start on, wrapping around closed paths:
-function getSpanIndex(path, start, count, fraction) {
-    const { curves } = path;
-    const lengths = [];
-    let total = 0;
-    for (let i = 0; i < count; i++) {
-        const { length } = curves[(start + i) % curves.length];
-        lengths.push(length);
-        total += length;
-    }
-    let rest = fraction * total;
-    let i = 0;
-    while (i < count - 1 && rest >= lengths[i]) {
-        rest -= lengths[i++];
-    }
-    const index = start + i + (lengths[i] ? min(rest / lengths[i], 1) : 0);
-    return path._closed ? index % curves.length : index;
 }

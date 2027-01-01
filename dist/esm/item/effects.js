@@ -152,6 +152,6 @@ function containsEffects(item) {
 }
 function hasNonScalingProfile(item) {
     return item instanceof PathItem
-        ? !item.style.strokeScaling && item._hasStrokeProfile()
+        ? !item.style.strokeScaling && item._hasPenProfile()
         : !!item._children?.some(hasNonScalingProfile);
 }

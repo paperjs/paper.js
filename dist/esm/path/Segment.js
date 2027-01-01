@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { Base, ChangeFlag, CurveLocation, SegmentPoint, SegmentSelection, addNamed, checkName, clone, equals, getSmoothHandles, registerClasses, removeNamed, serialize } from "../internal.js";
+import { Base, ChangeFlag, CurveLocation, PenStop, SegmentPoint, SegmentSelection, addNamed, checkName, clone, equals, getSmoothHandles, registerClasses, removeNamed, serialize } from "../internal.js";
 /**
  * The Segment object represents the points of a path through which its
  * {@link Curve} objects pass. The segments of a path can be accessed through
@@ -335,6 +335,43 @@ export class Segment extends Base {
             ? // Determine whether the parameter for this segment is 0 or 1.
                 new CurveLocation(curve, this === curve._segment1 ? 0 : 1)
             : null;
+    }
+    /**
+     * The pen that draws the stroke of the path at this segment: the stop of its
+     * {@link Path#penProfile} there, or `null` if it has none, or if the segment
+     * doesn't belong to a path. Setting it replaces the stops there, and `null`
+     * removes them. Where the profile has a step at the segment, this is the
+     * pen after it.
+     *
+     * The path holds its pens, so copies of the segment don't have them. When
+     * the segment is removed, its pen stays on the path.
+     *
+     * @example {@paperscript}
+     * var path = new Path([20, 50], [100, 20], [180, 50]);
+     * path.strokeColor = 'black';
+     * path.strokeWidth = 10;
+     * path.firstSegment.pen = { scale: 0.2 };
+     * path.segments[1].pen = { scale: 2, ratio: 0.5 };
+     * path.lastSegment.pen = { scale: 0.2 };
+     * path.segments[1].pen.angle = 30;
+     */
+    get pen() {
+        return this._path?._penProfile?.getStopsAt(this._index).at(-1) ?? null;
+    }
+    set pen(pen) {
+        const path = this._path;
+        if (!path) {
+            throw new Error('Unable to set the pen of a segment without a path.');
+        }
+        const index = this._index;
+        const replaced = path._penProfile?.getStopsAt(index) ?? [];
+        const stops = (path.penProfile ?? []).filter(stop => !replaced.includes(stop));
+        if (pen) {
+            const stop = new PenStop(pen);
+            stop._index = index;
+            stops.push(stop);
+        }
+        path.penProfile = stops;
     }
     /**
      * {@grouptitle Sibling Segments}

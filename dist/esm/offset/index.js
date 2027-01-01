@@ -50,7 +50,7 @@ offset.feature = {
  * Returns the outline of the strokes of the paths, as the region that they
  * cover.
  *
- * @param paths the paths to outline, each with its stroke profile as
+ * @param paths the paths to outline, each with its pen profile as
  *     `profile`, if it has one
  * @param options the width of the strokes, their join, cap and miter limit,
  *     and their dashes as a dash array with its offset and alignment, as with

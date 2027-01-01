@@ -1,8 +1,9 @@
-import { Base, CurveLocation } from '../internal.ts';
+import { Base, CurveLocation, PenStop } from '../internal.ts';
 import type { PointLike, SelectablePoint } from '../basic/Point.ts';
 import type { Matrix } from '../basic/Matrix.ts';
 import type { Curve } from './Curve.ts';
 import type { Path } from './Path.ts';
+import type { PenStopLike } from './PenStop.ts';
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 /**
  * The properties that a segment can be created from, as an object.
@@ -208,6 +209,27 @@ export declare class Segment extends Base {
      * The curve location that describes this segment's position on the path.
      */
     get location(): CurveLocation | null;
+    /**
+     * The pen that draws the stroke of the path at this segment: the stop of its
+     * {@link Path#penProfile} there, or `null` if it has none, or if the segment
+     * doesn't belong to a path. Setting it replaces the stops there, and `null`
+     * removes them. Where the profile has a step at the segment, this is the
+     * pen after it.
+     *
+     * The path holds its pens, so copies of the segment don't have them. When
+     * the segment is removed, its pen stays on the path.
+     *
+     * @example {@paperscript}
+     * var path = new Path([20, 50], [100, 20], [180, 50]);
+     * path.strokeColor = 'black';
+     * path.strokeWidth = 10;
+     * path.firstSegment.pen = { scale: 0.2 };
+     * path.segments[1].pen = { scale: 2, ratio: 0.5 };
+     * path.lastSegment.pen = { scale: 0.2 };
+     * path.segments[1].pen.angle = 30;
+     */
+    get pen(): PenStop | null;
+    set pen(pen: PenStopLike | null);
     /**
      * {@grouptitle Sibling Segments}
      *

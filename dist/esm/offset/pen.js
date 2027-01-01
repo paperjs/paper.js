@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-// The pens of stroke profiles: ellipses that move along curves while they
+// The pens of a profile: ellipses that move along curves while they
 // turn and change their size, and where they touch the edge of the area that
 // they sweep.
 import { EPSILON, GEOMETRIC_EPSILON, findRoot, isZero, modulo, solveQuartic } from "../util/numerical.js";
@@ -43,21 +43,21 @@ for (let i = 0; i < penAngleCount; i++) {
 }
 // Returns the pen with the values at the radius of the stroke, as the half
 // axes of its ellipse and its angle in radians, with their first and second
-// derivatives along the path. As the product of the width and the aspect, b
+// derivatives along the path. As the product of the scale and the ratio, b
 // changes with both:
-export function createPen({ width, aspect, angle }, radius) {
+export function createPen({ scale, ratio, angle }, radius) {
     const toRadians = PI / 180;
-    const a = radius * width[0];
+    const a = radius * scale[0];
     return {
         a,
-        b: a * aspect[0],
+        b: a * ratio[0],
         angle: angle[0] * toRadians,
-        da: radius * width[1],
-        db: radius * (width[1] * aspect[0] + width[0] * aspect[1]),
-        dda: radius * width[2],
-        ddb: (radius * (width[2] * aspect[0] +
-            2 * width[1] * aspect[1] +
-            width[0] * aspect[2])),
+        da: radius * scale[1],
+        db: radius * (scale[1] * ratio[0] + scale[0] * ratio[1]),
+        dda: radius * scale[2],
+        ddb: (radius * (scale[2] * ratio[0] +
+            2 * scale[1] * ratio[1] +
+            scale[0] * ratio[2])),
         dAngle: angle[1] * toRadians,
         ddAngle: angle[2] * toRadians
     };

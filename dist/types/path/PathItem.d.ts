@@ -138,7 +138,7 @@ export declare abstract class PathItem extends Item {
      * var result = PathItem.create(region);
      */
     toRegion(): RegionValues;
-    abstract _hasStrokeProfile(): boolean;
+    abstract _hasPenProfile(): boolean;
     _getStrokeOutline(matrix?: Matrix | null): PathItem;
     _hasEffects(): boolean;
     _applyEffects(art: Item, matrix?: Matrix | null): Item | null;
@@ -535,8 +535,8 @@ export declare abstract class PathItem extends Item {
      * Interpolates between the two specified path items and uses the result
      * as the geometry for this path item. The number of children and
      * segments in the two paths involved in the operation should be the same.
-     * The stroke profiles of the paths are blended too, see
-     * {@link Path#strokeProfile}.
+     * The pen profiles of the paths are blended too, see
+     * {@link Path#penProfile}.
      *
      * @param from the path item defining the geometry when `factor`
      *     is `0`
@@ -1243,7 +1243,7 @@ export declare abstract class PathItem extends Item {
      * Dashed strokes are outlined as their dashes, each with the stroke's
      * caps, as the canvas draws them, see {@link #dash(options)}.
      *
-     * Paths with a {@link Path#strokeProfile} are outlined as the area
+     * Paths with a {@link Path#penProfile} are outlined as the area
      * that its pens sweep. Their round joins and caps are the pens
      * themselves, and their other joins and caps connect the points where
      * the pens touch the sides of the stroke. Steps in the profile end
@@ -1289,7 +1289,7 @@ export declare abstract class PathItem extends Item {
      * without its dash pattern. The pattern starts over on each path of a
      * compound path, a dash that runs through the start of a closed path is
      * one dash, as the canvas joins it there, and the dashes keep the parts
-     * of the paths' stroke profiles. As with
+     * of the paths' pen profiles. As with
      * the boolean operations, the path item's matrix is applied first.
      *
      * @option [options.dashArray=this.dashArray] {Number[]} the lengths of

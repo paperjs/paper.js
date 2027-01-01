@@ -9,12 +9,12 @@
  *
  * All rights reserved.
  */
-// Stroke profiles as plain entries: the values of the pen at offsets along a
-// path, and how they change between them, see StrokeProfile.
+// Pen profiles as plain entries: the values of the pen at offsets along a
+// path, and how they change between them, see PenProfile.
 import { GEOMETRIC_EPSILON } from "../util/numerical.js";
-const { floor } = Math;
+const { abs, floor } = Math;
 // The values of the pen, with their defaults where no stop sets them:
-export const penDefaults = { width: 1, aspect: 1, angle: 0 };
+export const penDefaults = { scale: 1, ratio: 1, angle: 0 };
 export const penKeys = Object.keys(penDefaults);
 // Returns the pens of the profile all along its path: at its ends and at
 // the offsets of the entries, where the curves of the values change, see
@@ -61,7 +61,7 @@ export function getProfilePens({ entries, length, closed }) {
 // Returns the value of the stops, the entries that set it, at the offset,
 // with its first and second derivatives along the path, as [value, d1, d2],
 // or null if none sets it. Between two stops, it follows the cubic with
-// their values and slopes, see StrokeProfileStop#smooth. It wraps around the
+// their values and slopes, see PenStop#smooth. It wraps around the
 // end of closed paths, and stays as the nearest stop beyond the ends of open
 // ones. Where a step lies at the offset, `side` picks the side of it:
 function getValue(stops, key, offset, length, closed, side) {
@@ -159,26 +159,31 @@ function getPenValues(length, closed, stops, offset, side) {
 // otherwise not, so that values in straight lines stay as they are:
 export function getProfileEntries(part, from, to, { hasStart = part.closed || from > 0, hasEnd = part.closed || to < part.length, fallbacks = {} } = {}) {
     const { entries, length, closed } = part;
+    // Entries within rounding of the ends are at the ends:
+    const epsilon = GEOMETRIC_EPSILON * (length || 1);
     const stops = hasStart || hasEnd ? getStops(entries) : null;
     const getEnd = (offset, side) => {
         const values = setPenFallbacks(getPenValues(length, closed, stops, offset, side), fallbacks);
         let stop = null;
         for (const entry of entries) {
-            if (entry.offset === offset && (side === 'after' || !stop)) {
+            const distance = abs(entry.offset - offset);
+            if ((distance < epsilon || closed && length - distance < epsilon) &&
+                (side === 'after' || !stop)) {
                 stop = entry;
             }
         }
         values.smooth = !!stop && stop.smooth !== false;
         return values;
     };
+    const start = hasStart ? from + epsilon : from - epsilon;
+    const end = hasEnd ? to - epsilon : to + epsilon;
     const result = [];
     for (const entry of entries) {
         let { offset } = entry;
-        if (closed && offset < from) {
+        if (closed && offset < from - epsilon) {
             offset += length;
         }
-        if ((offset > from || offset === from && !hasStart) &&
-            (offset < to || offset === to && !hasEnd)) {
+        if (offset > start && offset < end) {
             result.push({ ...entry, offset: offset - from });
         }
     }

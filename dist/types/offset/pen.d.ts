@@ -30,7 +30,7 @@ export type Contacts = {
     sides: [Contact, Contact] | null;
     strips: Strip[];
 };
-export declare function createPen({ width, aspect, angle }: PenValues, radius: number): Pen;
+export declare function createPen({ scale, ratio, angle }: PenValues, radius: number): Pen;
 export declare function getAxes(pen: Pen): [Point, Point];
 export declare function getContacts(v: CurveValues, t: number, pen: Pen): Contacts;
 export declare function getPenSegments(point: Point, pen: Pen, strips?: Strip[]): SegmentValues[];

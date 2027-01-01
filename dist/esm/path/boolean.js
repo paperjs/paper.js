@@ -17,7 +17,7 @@
  * @author Jan Boesenberg <jan.boesenberg@gmail.com>
  * @author Jürg Lehni <juerg@scratchdisk.com>
  */
-import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathArea, getPathValues, getRegion, getStrokeProfilePart, setStrokeProfileRuns, shouldInsert, transformItem } from "../internal.js";
+import { CompoundPath, EPSILON, Item, Path, createPathItem, getFeature, getPathArea, getPathValues, getRegion, getPenProfilePart, setPenProfileRuns, shouldInsert, transformItem } from "../internal.js";
 const { abs, min } = Math;
 // Returns a copy of the path item in its own coordinates, without its matrix
 // but with those of its children applied, and without curves of zero length,
@@ -62,17 +62,17 @@ export function closePaths(item) {
 }
 // Traces the outlines of the areas that the operator includes, see
 // traceGraph(), and returns them as paths. Where any of the operands' paths
-// has a stroke profile, each traced path takes the parts of the profiles of
+// has a pen profile, each traced path takes the parts of the profiles of
 // the paths that it runs along.
 export function tracePaths(operands, operator) {
     const sources = operands.map(operand => operand._getPaths());
-    const hasProfiles = sources.some(paths => paths.some(path => path._strokeProfile));
+    const hasProfiles = sources.some(paths => paths.some(path => path._penProfile));
     // The profile of each path and the offsets of its curves, once needed:
     const profiles = {};
     const getProfile = (path) => {
         let offset = 0;
         return (profiles[path.id] ??= {
-            part: getStrokeProfilePart(path),
+            part: getPenProfilePart(path),
             offsets: path.curves.map(curve => {
                 const start = offset;
                 offset += curve.length;
@@ -89,7 +89,7 @@ export function tracePaths(operands, operator) {
             insert: false
         });
         if (hasProfiles) {
-            setStrokeProfileRuns(path, traced.sources.map(({ operand, path, curve, time1, time2 }) => {
+            setPenProfileRuns(path, traced.sources.map(({ operand, path, curve, time1, time2 }) => {
                 const source = sources[operand][path];
                 const { part, offsets } = getProfile(source);
                 const reversed = time1 > time2;
@@ -179,8 +179,8 @@ function combinePaths(item, paths, operation) {
     const combination = isUnite ? 'unite' : 'intersect';
     return list.length < 2
         ? (list[0] ?? null)
-        : list.some(item => item._getPaths().some(path => path._strokeProfile))
-            ? // The runs of stroke profiles need the items of each step:
+        : list.some(item => item._getPaths().some(path => path._penProfile))
+            ? // The runs of pen profiles need the items of each step:
                 combineBalanced(list.map(path => target._getMatrixFrom(path)
                     ? getAppliedCopy(path, {}, target)
                     : path), (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : undefined)
@@ -214,10 +214,10 @@ export function splitBoolean(path1, path2, operation, options) {
             else {
                 const path = new Path({ segments: piece.segments, insert: false });
                 // The pieces keep the parts of the profiles of their paths:
-                if (source._strokeProfile) {
-                    setStrokeProfileRuns(path, [
+                if (source._penProfile) {
+                    setPenProfileRuns(path, [
                         {
-                            part: (parts[piece.source] ??= getStrokeProfilePart(source)),
+                            part: (parts[piece.source] ??= getPenProfilePart(source)),
                             start: piece.offset,
                             length: path.length
                         }

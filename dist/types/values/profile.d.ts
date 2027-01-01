@@ -1,6 +1,6 @@
 export declare const penDefaults: {
-    width: number;
-    aspect: number;
+    scale: number;
+    ratio: number;
     angle: number;
 };
 export type PenKey = keyof typeof penDefaults;
@@ -26,8 +26,8 @@ export type ProfileRun = {
     reversed?: boolean;
 };
 export type PenValues = {
-    width: number[];
-    aspect: number[];
+    scale: number[];
+    ratio: number[];
     angle: number[];
 };
 export type StepSide = 'before' | 'after';

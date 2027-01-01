@@ -228,9 +228,9 @@ export function hitTestPath(path, point, options, strokeMatrix) {
         // Note that paths need at least two segments to have an actual
         // stroke. But we still check for segments with the radius fallback
         // check if there is only one segment.
-        // Stroke profiles are hit within the outline of their stroke:
+        // Pen profiles are hit within the outline of their stroke:
         const outline = (hitStroke &&
-            path._hasStrokeProfile() &&
+            path._hasPenProfile() &&
             path._getStrokeOutline(strokeSpace));
         if (location && outline) {
             // The outline is in the item's coordinates (outlined in the view's

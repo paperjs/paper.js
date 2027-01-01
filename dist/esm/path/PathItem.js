@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { CompoundPath, Curve, CurveLocation, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, findNearestCurve, getAppliedCopy, getCurveControlBoundsDistanceSquared, getCurveIntersections, getCurvePoint, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getInheritedKey, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getStrokeOutline, isCurveBesideLine, isPlainObject, keepInherited, offsetPathItem, outlinePathItem, placeResult, readSvgPath, registerClasses, reorientPaths, setStrokeProfileRuns, splitBoolean, strokeKeys, takeStrokeProfile, traceBoolean, tracePaths, writeSvgPath, transformItem } from "../internal.js";
+import { CompoundPath, Curve, CurveLocation, Formatter, GEOMETRIC_EPSILON, Group, Item, Path, Point, closePaths, compareCurves, containsPoint, createPathItem, createResult, expandStroke, findItemBoundsCollisions, findNearestCurve, getAppliedCopy, getCurveControlBoundsDistanceSquared, getCurveIntersections, getCurvePoint, getCurveValues, getCurvesIntersections, getCurvesValues, getEpsilon, getFeature, getInheritedKey, getLocalCopy, getOperands, getPathDashes, getPathValues, getRegion, getScope, getStrokeOutline, isCurveBesideLine, isPlainObject, keepInherited, offsetPathItem, outlinePathItem, placeResult, readSvgPath, registerClasses, reorientPaths, setPenProfileRuns, splitBoolean, strokeKeys, takePenProfile, traceBoolean, tracePaths, writeSvgPath, transformItem } from "../internal.js";
 const { abs, hypot, max, min } = Math;
 /**
  * The PathItem class is the base for any items that describe paths and
@@ -125,7 +125,7 @@ export class PathItem extends Item {
     }
     // Returns the outline of the path item's stroke in its own coordinates, with
     // its dashes, outlined in the coordinates of `matrix` when given (see
-    // Style#strokeScaling). With a stroke profile, the stroke is drawn, bound
+    // Style#strokeScaling). With a pen profile, the stroke is drawn, bound
     // and hit-tested with it:
     _getStrokeOutline(matrix) {
         const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null;
@@ -141,16 +141,16 @@ export class PathItem extends Item {
         }
         return cached.outline;
     }
-    // Path items with a stroke profile draw their stroke as its outline, filled
+    // Path items with a pen profile draw their stroke as its outline, filled
     // with the stroke color, after their effects. Compound paths draw the
     // strokes of their children as one:
     _hasEffects() {
         return (super._hasEffects() ||
-            this._hasStrokeProfile() && !(this._parent instanceof CompoundPath));
+            this._hasPenProfile() && !(this._parent instanceof CompoundPath));
     }
     _applyEffects(art, matrix) {
         let output = super._applyEffects(art, matrix);
-        if (this._hasStrokeProfile()) {
+        if (this._hasPenProfile()) {
             if (output) {
                 const effect = getFeature('effects').Effect.get('outline');
                 output = (effect?.onApply?.({
@@ -1175,11 +1175,11 @@ export class PathItem extends Item {
             return this;
         }
         else if (length === 1 && this instanceof Path) {
-            // With the stroke profile as traced, by its offsets:
-            const { entries } = takeStrokeProfile(paths[0]);
+            // With the pen profile as traced, by its offsets:
+            const { entries } = takePenProfile(paths[0]);
             this.closed = true;
             this.segments = paths[0].removeSegments();
-            this.strokeProfile = entries;
+            this.penProfile = entries;
             return this;
         }
         else {
@@ -1261,7 +1261,7 @@ export class PathItem extends Item {
      * Dashed strokes are outlined as their dashes, each with the stroke's
      * caps, as the canvas draws them, see {@link #dash(options)}.
      *
-     * Paths with a {@link Path#strokeProfile} are outlined as the area
+     * Paths with a {@link Path#penProfile} are outlined as the area
      * that its pens sweep. Their round joins and caps are the pens
      * themselves, and their other joins and caps connect the points where
      * the pens touch the sides of the stroke. Steps in the profile end
@@ -1309,7 +1309,7 @@ export class PathItem extends Item {
      * without its dash pattern. The pattern starts over on each path of a
      * compound path, a dash that runs through the start of a closed path is
      * one dash, as the canvas joins it there, and the dashes keep the parts
-     * of the paths' stroke profiles. As with
+     * of the paths' pen profiles. As with
      * the boolean operations, the path item's matrix is applied first.
      *
      * @option [options.dashArray=this.dashArray] {Number[]} the lengths of
@@ -1397,17 +1397,17 @@ export function interpolateParts(from, to, factor, [parts, partsFrom, partsTo], 
 }
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep
-// the parts of the stroke profiles of their paths:
+// the parts of the pen profiles of their paths:
 function getDashes(paths, dashArray, dashOffset, dashAlignment) {
     return paths.flatMap(path => {
         const dashes = getPathDashes(getPathValues(path), dashArray, dashOffset, dashAlignment);
         if (!dashes)
             return path;
-        const profile = path._strokeProfile && takeStrokeProfile(path);
+        const profile = path._penProfile && takePenProfile(path);
         return dashes.map(({ path: { segments }, from, to }) => {
             const dash = new Path({ segments, insert: false });
             if (profile) {
-                setStrokeProfileRuns(dash, [
+                setPenProfileRuns(dash, [
                     { part: profile, start: from, length: to - from }
                 ]);
             }

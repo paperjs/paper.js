@@ -227,7 +227,7 @@ function registerEffects() {
         }
     });
     // The outline of the strokes of the paths as filled areas next to their
-    // fills, following their stroke profiles, see PathItem#outline():
+    // fills, following their pen profiles, see PathItem#outline():
     new Effect({
         type: 'outline',
         label: 'Outline Stroke',

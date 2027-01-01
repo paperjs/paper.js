@@ -1,4 +1,4 @@
-import { Curve, CurveLocation, HitResult, Matrix, PathItem, Point, Rectangle, Segment, Shape, StrokeProfile, StrokeProfileStop } from '../internal.ts';
+import { Curve, CurveLocation, HitResult, Matrix, PathItem, Point, Rectangle, Segment, Shape, PenProfile, PenStop } from '../internal.ts';
 import type { InsertOptions, ItemProps } from '../item/props.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { CubicCoordinates, QuadraticCoordinates } from './PathItem.ts';
@@ -10,7 +10,7 @@ import type { Color } from '../style/Color.ts';
 import type { SegmentLike } from './Segment.ts';
 import type { PathProps, RectangleProps } from './shapes.ts';
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts';
-import type { StrokeProfileStopProps } from './StrokeProfileStop.ts';
+import type { PenStopLike } from './PenStop.ts';
 import type { DrawParam, SelectionTarget } from '../item/draw.ts';
 import type { HitTestOptions } from '../item/HitResult.ts';
 import type { InternalBoundsOptions, TransformOptions } from '../item/Item.ts';
@@ -30,7 +30,7 @@ export declare class Path extends PathItem {
     _namedSegments: Record<string, Segment[]> | null;
     _length: number | undefined;
     _area: number | undefined;
-    _strokeProfile: StrokeProfile | null;
+    _penProfile: PenProfile | null;
     /**
      * Creates a new path item and places it at the top of the active layer.
      *
@@ -409,7 +409,7 @@ export declare class Path extends PathItem {
     copyContent(source: this): void;
     _changed(flags: number): void;
     _getPaths(): Path[];
-    _hasStrokeProfile(): boolean;
+    _hasPenProfile(): boolean;
     get style(): Style;
     set style(style: Style | object);
     /**
@@ -1075,27 +1075,30 @@ export declare class Path extends PathItem {
     closePath(tolerance?: number): this;
     _getBounds(matrix: Matrix | null, options: InternalBoundsOptions): Rectangle;
     /**
-     * {@grouptitle Stroke Profile}
+     * {@grouptitle Pen Profile}
      *
-     * The stroke profile of the path: the stops along it that set the pen
-     * that draws its stroke, an ellipse with a width, as a factor of its
-     * {@link Style#strokeWidth}, an aspect and an angle, see
-     * {@link StrokeProfileStop}. The stops are sorted by their offsets.
+     * The pen profile of the path: the stops along it that set the pen
+     * that draws its stroke, an ellipse with a scale, as a factor of its
+     * {@link Style#strokeWidth}, a ratio and an angle, see
+     * {@link PenStop}. The stops are sorted by their offsets.
      * Between the stops that set a value, it changes along the path,
      * easing into and out of smooth stops and in straight lines from the
-     * others, see {@link StrokeProfileStop#smooth}, and beyond the ends
+     * others, see {@link PenStop#smooth}, and beyond the ends
      * of open paths, it stays as at the first and last of them. Two stops
      * at the same offset make a step. The stops stay between the same
-     * segments when they move. Without a stroke profile, the stroke is
+     * segments when they move. Without a pen profile, the stroke is
      * drawn with a round pen of the stroke width all along.
      *
      * It is a property of the path, not of its style, as it is tied to
      * its segments. It can be set to stops or plain objects describing
-     * them, `{ offset, width, aspect, angle, smooth }`, and JSON stores
+     * them, `{ offset, scale, ratio, angle, smooth }`, and JSON stores
      * them with the indices that tie them to the segments instead of
-     * their offsets, `{ index, width, aspect, angle, smooth }`. Changing
+     * their offsets, `{ index, scale, ratio, angle, smooth }`. Changing
      * the returned array directly isn't tracked, as with
      * {@link #segments}.
+     *
+     * One pen for the whole path is easier to set as {@link #pen}, and the
+     * pens at segments can also be accessed there, as {@link Segment#pen}.
      *
      * The path draws its stroke as the area that the pens sweep, filled
      * with the stroke color, as {@link PathItem#outline()} returns it,
@@ -1115,19 +1118,36 @@ export declare class Path extends PathItem {
      * path.strokeColor = 'black';
      * path.strokeWidth = 10;
      * // Taper the stroke from half its width to twice its width:
-     * path.strokeProfile = [
-     *     { offset: 0, width: 0.5 },
-     *     { offset: path.length, width: 2 }
+     * path.penProfile = [
+     *     { offset: 0, scale: 0.5 },
+     *     { offset: path.length, scale: 2 }
      * ];
-     * console.log(path.getStrokeProfileAt(80).width); // 1.25
+     * console.log(path.getPenAt(80).scale); // 1.25
      */
-    get strokeProfile(): StrokeProfileStop[] | null;
-    set strokeProfile(stops: (StrokeProfileStop | StrokeProfileStopProps)[] | null);
+    get penProfile(): PenStop[] | null;
+    set penProfile(stops: PenStopLike[] | null);
     /**
-     * Returns the pen of the {@link #strokeProfile} at the given offset
+     * The pen that draws the whole path, if it stays the same along it: the only
+     * stop of the {@link #penProfile}. It is `null` if there is no pen, or if the
+     * profile has several stops. Setting it replaces the profile, and `null`
+     * removes it.
+     *
+     * @example
+     * var path = Path.circle([80, 50], 30);
+     * path.strokeColor = 'black';
+     * path.strokeWidth = 10;
+     * // Draw the path with a broad nib:
+     * path.pen = { ratio: 0.3, angle: -35 };
+     * // Turn the nib:
+     * path.pen.angle = 20;
+     */
+    get pen(): PenStop | null;
+    set pen(pen: PenStopLike | null);
+    /**
+     * Returns the pen of the {@link #penProfile} at the given offset
      * along the path, as a stop that isn't on the path, with all its
-     * values: its width as a factor of the {@link Style#strokeWidth}, its
-     * aspect and its angle, `1`, `1` and `0` where no stop sets them.
+     * values: its scale as a factor of the {@link Style#strokeWidth}, its
+     * ratio and its angle, `1`, `1` and `0` where no stop sets them.
      * Where the profile has a step, it returns the values after it. Adding
      * the stop to the profile keeps the values at the offset, and where
      * they change in straight lines, also around it if the stop isn't
@@ -1139,16 +1159,16 @@ export declare class Path extends PathItem {
      *
      * @example
      * var path = Path.line([20, 50], [180, 50]);
-     * path.strokeProfile = [
-     *     { offset: 0, width: 0.5 },
-     *     { offset: path.length, width: 2, angle: 90 }
+     * path.penProfile = [
+     *     { offset: 0, scale: 0.5 },
+     *     { offset: path.length, scale: 2, angle: 90 }
      * ];
      * // Add a stop halfway, with the values there:
-     * var stop = path.getStrokeProfileAt(path.length / 2);
-     * console.log(stop.width, stop.aspect, stop.angle); // 1.25 1 90
-     * path.strokeProfile = path.strokeProfile.concat(stop);
+     * var stop = path.getPenAt(path.length / 2);
+     * console.log(stop.scale, stop.ratio, stop.angle); // 1.25 1 90
+     * path.penProfile = path.penProfile.concat(stop);
      */
-    getStrokeProfileAt(offset: number): StrokeProfileStop;
+    getPenAt(offset: number | CurveLocation): PenStop;
     /**
      * Calculates the point on the path at the given offset.
      *
