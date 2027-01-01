@@ -41,7 +41,7 @@ export declare class SwatchDefinition extends Definition {
         gradient?: GradientLike | null;
         name?: string | null;
     });
-    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
+    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): import("../internal.ts").JsonReference;
     _getProps(): Record<string, unknown>;
     /**
      * Returns a copy of the swatch, which colors don't refer to.

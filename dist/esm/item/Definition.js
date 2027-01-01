@@ -82,7 +82,7 @@ export class Definition extends Base {
     // Definitions that the host shares export as references to their keys:
     _serialize(options, dictionary) {
         return this._key != null
-            ? ['@' + this._key]
+            ? { $: this._key }
             : this._serializeDefinition(options, dictionary);
     }
     // @overridable
@@ -91,5 +91,7 @@ export class Definition extends Base {
     }
     static {
         this.prototype._name = null;
+        // JSON refers to definitions, see #_serialize():
+        this.prototype._compactSerialize = true;
     }
 }

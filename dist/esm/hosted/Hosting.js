@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { AreaText, ChangeFlag, CompoundPath, Definition, Gradient, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addDefinitions, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getColors, getScope, getTextSetting, getUid, importJsonInto, importWithStyle, inject, isItemShown, serialize, setMatrix, splitDictionary } from "../internal.js";
+import { AreaText, ChangeFlag, CompoundPath, Definition, Gradient, Group, Item, ItemDefinition, ItemSelection, Matrix, Path, PathText, PatternDefinition, Project, Raster, Rectangle, Size, Style, SwatchDefinition, SymbolItem, TextItem, addDefinitions, addNamed, callDrawHandlers, clearBoundsCache, emitDrawSelection, getBoundsCacheKey, getClass, getColors, getJsonProps, getScope, getTextSetting, getUid, importJsonInto, importWithStyle, inject, isItemShown, serialize, setMatrix } from "../internal.js";
 import { HostItem } from "./HostItem.js";
 // The fields that #loadContent() fills in, by the class that defines them:
 const contentFields = [
@@ -318,7 +318,7 @@ export class DocumentHosting {
                 const loaded = json && importJsonInto(json);
                 // Hosts give empty definitions for the keys that they have none of,
                 // so nothing is a mistake of the host, e.g. in the form of its keys:
-                if (!loaded) {
+                if (!(loaded instanceof Definition)) {
                     throw new Error(`Unknown host definition: '${key}'.`);
                 }
                 loaded._key = key;
@@ -425,8 +425,8 @@ export class DocumentHosting {
             if (item._hasChildren) {
                 // Containers keep their children and what is selected of them, and
                 // only take whether they are selected themselves:
-                const { root } = splitDictionary(data);
-                item._changeSelection(ItemSelection.ITEM, !!root[1].selected);
+                const props = getJsonProps(data, item.className);
+                item._changeSelection(ItemSelection.ITEM, !!props.selected);
                 item._importJson(data, { children: true, selected: true });
             }
             else {
@@ -465,17 +465,18 @@ export class DocumentHosting {
         item._initializeContent(project);
         // Linked text gives the keys of its story's text items, which aren't a
         // property of the item, see #loadLinked():
-        const linked = item instanceof TextItem && json[1].linked;
+        const props = getJsonProps(json, item.className);
+        const linked = item instanceof TextItem && props.linked;
         if (linked) {
-            delete json[1].linked;
+            delete props.linked;
         }
         // Setting applyMatrix would load all children to apply the matrix to them,
         // without need if it changes nothing:
         if (item._hasChildren &&
-            json[1].applyMatrix != null &&
+            props.applyMatrix != null &&
             item._matrix.isIdentity()) {
-            item._applyMatrix = item._canApplyMatrix && json[1].applyMatrix;
-            delete json[1].applyMatrix;
+            item._applyMatrix = item._canApplyMatrix && props.applyMatrix;
+            delete props.applyMatrix;
         }
         importJsonInto(json, item);
         item._shell = false;

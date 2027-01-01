@@ -10,7 +10,7 @@ export declare class ItemDefinition extends Definition {
     set item(item: Item);
     _setItem(item: Item): void;
     _getOptions(): Record<string, unknown>;
-    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): [string];
+    _serializeDefinition(options: JsonOptions, dictionary: JsonDictionary): import("../internal.ts").JsonReference;
     clone(): ItemDefinition;
     equals(definition: ItemDefinition): boolean;
 }

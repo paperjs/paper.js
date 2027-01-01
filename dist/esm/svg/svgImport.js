@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 // The functionality needed to convert an SVG DOM to a Paper.js DOM.
-import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJson, importWithStyle, isPlainObject, svgStyles, transformItem } from "../internal.js";
+import { Color, Gradient, GradientStop, Group, Item, Layer, Matrix, Path, PathItem, PatternDefinition, Point, PointText, Project, Raster, Rectangle, Shape, Size, Style, SymbolDefinition, SymbolItem, camelize, createSvgElement, fetchText, getDocument, getGeometryHash, getScope, getStyles, getSvgAttribute, getWindow, importJson, importWithStyle, svgStyles, transformItem } from "../internal.js";
 const { min, max } = Math;
 // The absolute units of CSS in px:
 const units = {
@@ -854,19 +854,23 @@ function restoreItem(node, options) {
         // Stored items can hold rasters that link to files or URLs too:
         if (check === getGeometryHash(node) &&
             !(options.fetchImages === false && hasLinkedRaster(item))) {
-            return importJson(item);
+            const imported = importJson(item);
+            // Prereleases of 1.0 stored items in another form of JSON:
+            return imported instanceof Item ? imported : null;
         }
     }
     return null;
 }
 // Checks if the JSON of items holds a raster with an image to fetch:
 function hasLinkedRaster(json) {
-    return Array.isArray(json)
-        ? json[0] === 'Raster' &&
-            typeof json[1]?.source === 'string' &&
-            !/^data:/.test(json[1].source) ||
-            json.some(hasLinkedRaster)
-        : isPlainObject(json) && Object.values(json).some(hasLinkedRaster);
+    if (json === null || typeof json !== 'object')
+        return false;
+    // The source can also be the first argument of the constructor:
+    const isLinked = [json.$Raster].flat().some(arg => {
+        const source = arg?.source ?? arg;
+        return typeof source === 'string' && !/^data:/.test(source);
+    });
+    return isLinked || Object.values(json).some(hasLinkedRaster);
 }
 let sandbox;
 function getSandbox() {

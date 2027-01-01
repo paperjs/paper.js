@@ -8,13 +8,15 @@ export type JsonOptions = ExportJsonOptions & {
     content?: boolean;
     isInDefinition?: boolean;
 };
+export type JsonReference = {
+    $: number | string;
+};
 export type JsonDictionary = {
-    definitions: Record<string, unknown[]>;
-    references: Record<string, [string]>;
+    definitions: object[];
     add(item: {
         _id: number;
         className: string;
-    }, create: () => unknown[]): [string];
+    }, create: () => unknown): JsonReference;
 };
 /**
  * Registers classes with the library under their keys: Each key becomes the
@@ -28,24 +30,22 @@ export declare function registerClasses(classesByName: Record<string, abstract n
 export declare function getClass(name: string): (new (...args: any[]) => any) | undefined;
 /**
  * Serializes the passed object into a format that can be passed to
- * `JSON.stringify()` for JSON serialization.
+ * `JSON.stringify()` for JSON serialization. Objects of registered classes
+ * become `{ $Name: value }`, with the arguments of the constructor as a list,
+ * or its only argument if that is a plain object. In compact form, only the
+ * value is written, where the importer knows the class. Keys of plain objects
+ * that start with `$` get another one.
  */
 export declare function serialize(object: any, options?: Partial<JsonOptions> | null, compact?: boolean, dictionary?: JsonDictionary): any;
 /**
- * Deserializes from parsed JSON data. A simple convention is followed: Array
- * values with a string at the first position are links to deserializable
- * types through the registered classes, and the values following in the array
- * are the arguments to their constructor. Lists of data that would read as such
- * links start with `'Array'`, which is left out. Any other value is passed on
- * unmodified. The passed json data is recursively traversed and converted,
- * leaves first. References of the form `['@key']` are passed to the optional
- * `resolve(key)`, for definitions that the importer provides.
+ * Deserializes from parsed JSON data, as described in {@link serialize()}: The
+ * data is recursively traversed and converted, leaves first. References to
+ * `$definitions` count within the closest ones around them, and those to keys
+ * are passed to the optional `resolve(key)`, for definitions that the importer
+ * provides.
  */
 export declare function deserialize(json: any, create?: (ctor: any, args: any[], isRoot: boolean) => any, resolve?: ((key: string) => any) | null): any;
-export declare function splitDictionary(json: any): {
-    definitions?: Record<string, any>;
-    root: any;
-};
+export declare function getJsonProps(json: any, className: string): Record<string, any> | undefined;
 /**
  * Exports (serializes) a value to a JSON data object or string: a Paper.js
  * object, or a value that holds them, such as a plain object or an array.

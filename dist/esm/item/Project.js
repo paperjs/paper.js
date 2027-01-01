@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, Point, ProjectDefinitions, Size, Style, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelections, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importJsonInto, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
+import { ChangeFlag, Item, Layer, Matrix, PaperScopeItem, Point, ProjectDefinitions, Size, Style, View, defineEvents, canDrawInSteps, createDrawState, drawIsolatedItems, drawItem, drawSelections, deprecate, exportJson, getFeature, getItems, hitTest, hitTestAll, hitTestChildren, importItems, insertItems, insertLayers, registerClasses, releaseShelves, removeItems, serialize } from "../internal.js";
 /**
  * A Project object in Paper.js is what usually is referred to as the document:
  * The top level object that holds all the items contained in the scene graph.
@@ -741,8 +741,9 @@ export class Project extends PaperScopeItem {
      * Imports (deserializes) the stored JSON data into the project.
      * Note that the project is not cleared first. You can call
      * {@link Project#clear()} to do so. In hosted projects, references to the
-     * definitions of the host, as `['@pattern/Dots']`, import as these
-     * definitions, see {@link #host}.
+     * definitions of the host, as `{ $: 'pattern/Dots' }`, import as these
+     * definitions, see {@link #host}. JSON of versions before 1.0 needs to be
+     * converted first, with `convertJson()` of `paper/legacy`.
      *
      * @param json the JSON data to import from
      * @return the imported item
@@ -752,7 +753,7 @@ export class Project extends PaperScopeItem {
         // Provide the activeLayer as a possible target for layers, but only if
         // it's empty.
         const layer = this._activeLayer;
-        const result = importJsonInto(json, layer?.isEmpty() ? layer : null);
+        const result = importItems(json, layer?.isEmpty() ? layer : null);
         return insertLayers(result, this);
     }
     /**

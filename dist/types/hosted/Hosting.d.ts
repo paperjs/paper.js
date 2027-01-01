@@ -31,16 +31,16 @@ export type ChangedColumns = HostColumns | Pick<HostColumns, 'definitions' | 'la
 export type Host = {
     getChildren?(key: number | null): HostColumns;
     getBounds?(key: number): ArrayLike<number> | null;
-    getContent?(key: number): unknown[] | string;
+    getContent?(key: number): object | string;
     getImage?(key: number): HTMLCanvasElement;
     embed?(key: number): void;
-    getStory?(key: number): unknown[] | string;
+    getStory?(key: number): object | string;
     getAncestorKeys?(key: number): number[] | null;
     layOut?(json: string | null, start: number, key: number | null): {
         end: number;
         lines: TextLine[];
     };
-    getDefinition?(key: string): unknown[] | string | null;
+    getDefinition?(key: string): object | string | null;
     getDefinitionKeys?(type: string): string[];
     draw?: boolean;
 };
@@ -70,7 +70,7 @@ export declare class DocumentHosting implements Hosting {
     reloadDefinition(definition: HostDefinition): void;
     getItemByKey(key: number): Item | null;
     exportContent(item: Item, options?: ExportJsonOptions): any;
-    importContent(item: Item, json: string | any[]): void;
+    importContent(item: Item, json: string | object): void;
     load(item: Item): void;
     loadContent(item: Item): void;
     loadChildren(item: Item): void;
@@ -164,10 +164,9 @@ declare module '../item/Project.ts' {
          *   their record again.
          * - `getContent(key)`, which returns the node's own content in the form
          *   of {@link Item#importJson(json)}, without children. Its `data` has
-         *   the form that `exportJson(data)` gives, where lists that look like
-         *   references or types are marked, e.g. `['Array', '@home']` for
-         *   `['@home']`. Linked text gives `linked`, the keys of its story's
-         *   text items in order, and leaves out its story. Rasters give their
+         *   the form that `exportJson(data)` gives, where keys that start with
+         *   `$` have another one. Linked text gives `linked`, the keys of its
+         *   story's text items in order, and leaves out its story. Rasters give their
          *   `size` without a `source` and `crossOrigin`, and those whose image
          *   is linked to a file give `linked`, the file's `file://` URL, see
          *   {@link Raster#linked}. The JSON of new and changed rasters gives it
@@ -212,14 +211,15 @@ declare module '../item/Project.ts' {
          *   Nodes that Paper.js has no class for draw nothing.
          * - Optionally `getDefinition(key)`, for the pattern and symbol
          *   definitions that the host shares between its items, which the JSON
-         *   of its items refers to as `['@key']`, as in `fillColor: ['pattern',
-         *   ['@pattern/Dots'], matrix]` or `definition: ['@symbol/Star']`.
+         *   of its items refers to as `{ $: key }`, as in `fillColor: ['pattern',
+         *   { $: 'pattern/Dots' }, matrix]` or
+         *   `definition: { $: 'symbol/Star' }`.
          *   It returns the definition in the form of
          *   {@link Item#exportJson(options)}, with its whole item:
-         *   `['PatternDefinition', item, { size, pitch, shift }]` or
-         *   `['SymbolDefinition', item]`, always: for a key that it has no
+         *   `{ $PatternDefinition: [item, { size, pitch, shift }] }` or
+         *   `{ $SymbolDefinition: [item] }`, always: for a key that it has no
          *   definition of, an empty one of the type, as
-         *   `['SymbolDefinition', ['Group', {}]]`. Each definition loads
+         *   `{ $SymbolDefinition: [{ $Group: {} }] }`. Each definition loads
          *   once, and the JSON of the items that use it, as
          *   {@link Item#exportJson(options)} writes it, refers to it by its
          *   key again. Definitions that scripts create have no key, and are
@@ -288,7 +288,7 @@ declare module '../item/Project.ts' {
         }): string;
         exportContent(item: Item, options: ExportJsonOptions & {
             asString: false;
-        }): unknown[];
+        }): Record<string, unknown>;
         /**
          * Imports content that {@link #exportContent(item, options)} gave into
          * the item, e.g. to undo a change. What the JSON leaves out is reset, as
@@ -299,7 +299,7 @@ declare module '../item/Project.ts' {
          * @param item the item to import the content into
          * @param json the JSON data to import from
          */
-        importContent(item: Item, json: string | unknown[]): void;
+        importContent(item: Item, json: string | object): void;
         /**
          * Checks whether any item of the project, also in its symbols, or any
          * class has draw handlers, {@link Item#onDraw} or, for the selected items,

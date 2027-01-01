@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 22:09:16 2027 +0100
+ * Date: Fri Jan 1 23:11:47 2027 +0100
  *
  ***
  *
@@ -889,93 +889,101 @@ var paper = (function() {
 	*/
 	function registerClasses$1(classesByName) {
 		for (const [name, ctor] of Object.entries(classesByName)) {
+			if (/^($|\$|(definitions|root)$)/.test(name)) throw new Error(`Invalid class name: '${name}'.`);
 			Object.defineProperty(ctor.prototype, "className", { value: name });
 			classes$1[name] = ctor;
 		}
 	}
 	/**
 	* Serializes the passed object into a format that can be passed to
-	* `JSON.stringify()` for JSON serialization.
+	* `JSON.stringify()` for JSON serialization. Objects of registered classes
+	* become `{ $Name: value }`, with the arguments of the constructor as a list,
+	* or its only argument if that is a plain object. In compact form, only the
+	* value is written, where the importer knows the class. Keys of plain objects
+	* that start with `$` get another one.
 	*/
 	function serialize(object, options, compact, dictionary) {
 		const isRoot = !dictionary;
 		const formatter = options?.formatter ?? new Formatter(options?.precision);
-		let result;
 		if (!dictionary) {
 			options = {
 				...options,
 				formatter
 			};
-			dictionary = {
-				definitions: {},
-				references: {},
-				add(item, create) {
-					const id = "#" + item._id;
-					let reference = this.references[id];
-					if (!reference) {
-						const definition = create();
-						const name = item.className;
-						if (name && definition[0] !== name) definition.unshift(name);
-						this.definitions[id] = definition;
-						reference = this.references[id] = [id];
-					}
-					return reference;
-				}
-			};
+			dictionary = createDictionary();
 		}
+		let result;
 		if (object?._serialize) {
 			result = object._serialize(options, dictionary);
-			const name = object.className;
-			if (name && !object._compactSerialize && (isRoot || !compact) && result[0] !== name) result.unshift(name);
-		} else if (Array.isArray(object)) {
-			result = object.map((value) => serialize(value, options, compact, dictionary));
-			const name = object[0];
-			if (typeof name === "string" && (name === "Array" || name in classes$1 || object.length === 1 && /^[#@]/.test(name))) result.unshift("Array");
-		} else if (isPlainObject(object)) {
+			if (!(object._compactSerialize ?? (compact && !isRoot))) result = { ["$" + object.className]: result };
+		} else if (Array.isArray(object)) result = object.map((value) => serialize(value, options, compact, dictionary));
+		else if (isPlainObject(object)) {
 			result = {};
-			for (const [key, value] of Object.entries(object)) result[key] = serialize(value, options, compact, dictionary);
+			for (const [key, value] of Object.entries(object)) result[key.startsWith("$") ? "$" + key : key] = serialize(value, options, compact, dictionary);
 		} else if (typeof object === "number") result = formatter.number(object);
 		else result = object;
-		return isRoot && Object.keys(dictionary.definitions).length > 0 ? [["dictionary", dictionary.definitions], result] : result;
+		const { definitions } = dictionary;
+		return isRoot && definitions.length ? {
+			$definitions: definitions,
+			$root: result
+		} : result;
+	}
+	function createDictionary() {
+		const definitions = [];
+		const indices = {};
+		return {
+			definitions,
+			add({ _id: id, className }, create) {
+				indices[id] ??= definitions.push({ ["$" + className]: create() }) - 1;
+				return { $: indices[id] };
+			}
+		};
 	}
 	/**
-	* Deserializes from parsed JSON data. A simple convention is followed: Array
-	* values with a string at the first position are links to deserializable
-	* types through the registered classes, and the values following in the array
-	* are the arguments to their constructor. Lists of data that would read as such
-	* links start with `'Array'`, which is left out. Any other value is passed on
-	* unmodified. The passed json data is recursively traversed and converted,
-	* leaves first. References of the form `['@key']` are passed to the optional
-	* `resolve(key)`, for definitions that the importer provides.
+	* Deserializes from parsed JSON data, as described in {@link serialize()}: The
+	* data is recursively traversed and converted, leaves first. References to
+	* `$definitions` count within the closest ones around them, and those to keys
+	* are passed to the optional `resolve(key)`, for definitions that the importer
+	* provides.
 	*/
 	function deserialize(json, create, resolve) {
-		const { definitions, root } = splitDictionary(json);
-		const dictionary = {};
-		function convert(json) {
-			let res = json;
-			if (Array.isArray(json)) {
-				const name = json[0];
-				if (json.length === 1 && typeof name === "string") {
-					if (name.startsWith("#")) return dictionary[name];
-					if (resolve && name.startsWith("@")) return resolve(name.slice(1));
-				}
-				const ctor = classes$1[name];
-				res = (ctor || name === "Array" ? json.slice(1) : json).map(convert);
-				if (ctor) res = create ? create(ctor, res, json === root) : new ctor(...res);
-			} else if (isPlainObject(json)) {
-				res = {};
-				for (const [key, value] of Object.entries(json)) res[key] = convert(value);
+		const root = getJsonRoot(json);
+		function convert(json, definitions) {
+			if (Array.isArray(json)) return json.map((value) => convert(value, definitions));
+			if (!isPlainObject(json)) return json;
+			const result = {};
+			for (const key of Object.keys(json)) {
+				const isMarked = key.startsWith("$");
+				if (isMarked && key[1] !== "$") return convertMarked(json, key, definitions);
+				result[isMarked ? key.slice(1) : key] = convert(json[key], definitions);
 			}
-			return res;
+			return result;
 		}
-		if (definitions) for (const [key, value] of Object.entries(definitions)) dictionary[key] = convert(value);
-		return convert(root);
+		function convertMarked(json, key, definitions) {
+			if ("$definitions" in json) {
+				const converted = [];
+				for (const definition of json.$definitions) converted.push(convert(definition, converted));
+				return convert(json.$root, converted);
+			}
+			const value = json[key];
+			const isOnlyKey = Object.keys(json).length === 1;
+			if (isOnlyKey && key === "$") {
+				const definition = typeof value === "number" ? definitions[value] : resolve?.(value);
+				if (!definition) throw new Error(`Unknown definition in JSON: '${value}'.`);
+				return definition;
+			}
+			const ctor = classes$1[key.slice(1)];
+			if (!isOnlyKey || !ctor) throw new Error(`Unknown type in JSON: '${key}'.`);
+			const args = [value].flat().map((value) => convert(value, definitions));
+			return create ? create(ctor, args, json === root) : new ctor(...args);
+		}
+		return convert(json, []);
 	}
-	function splitDictionary(json) {
-		return Array.isArray(json) && json[0]?.[0] === "dictionary" ? {
-			definitions: json[0][1],
-			root: json[1]
-		} : { root: json };
+	function getJsonRoot(json) {
+		return json?.$definitions ? json.$root : json;
+	}
+	function getJsonProps(json, className) {
+		return getJsonRoot(json)?.["$" + className];
 	}
 	function exportJson(value, options) {
 		const json = serialize(value, options);
@@ -3402,11 +3410,11 @@ var paper = (function() {
 		}
 		_serialize(options, dictionary) {
 			const { point, vector, infinite } = this;
-			return serialize([{
+			return serialize({
 				point,
 				vector,
 				infinite
-			}], options, true, dictionary);
+			}, options, true, dictionary);
 		}
 		/** @private */
 		static intersect(p1x, p1y, v1x, v1y, p2x, p2y, v2x, v2y, asVector, isInfinite1, isInfinite2) {
@@ -11227,6 +11235,7 @@ var paper = (function() {
 	var Gradient = class Gradient extends Base$1 {
 		static {
 			registerClasses$1({ Gradient: this });
+			this.prototype._compactSerialize = true;
 		}
 		_id;
 		#stops;
@@ -11368,11 +11377,12 @@ var paper = (function() {
 			this._changed(ChangeFlag.METADATA);
 		}
 		_serialize(options, dictionary) {
-			return this._key != null ? ["@" + this._key] : this._serializeDefinition(options, dictionary);
+			return this._key != null ? { $: this._key } : this._serializeDefinition(options, dictionary);
 		}
 		_serializeDefinition(options, dictionary) {}
 		static {
 			this.prototype._name = null;
+			this.prototype._compactSerialize = true;
 		}
 	};
 
@@ -11938,7 +11948,7 @@ var paper = (function() {
 			if (props) this.set(props);
 		}
 		_serializeDefinition(options, dictionary) {
-			return dictionary.add(this, () => serialize([this._getProps()], options, true, dictionary));
+			return dictionary.add(this, () => serialize(this._getProps(), options, true, dictionary));
 		}
 		_getProps() {
 			const props = this.#gradient ? { gradient: this.#gradient } : { color: this.#color };
@@ -12890,7 +12900,7 @@ var paper = (function() {
 			};
 			serializeFields(this._serializeFields);
 			serializeFields(this._getStyleFields(), this._style);
-			return [this.className, props];
+			return props;
 		}
 		/**
 		* Called whenever a change occurs in this item or
@@ -14280,7 +14290,8 @@ var paper = (function() {
 		* {@link Item#children} list. Note that not all type of items can have
 		* children. In hosted projects, references to the
 		* definitions of the host import as these definitions, see
-		* {@link Project#host}.
+		* {@link Project#host}. JSON of versions before 1.0 needs to be converted
+		* first, with `convertJson()` of `paper/legacy`.
 		*
 		* @param json the JSON data to import from
 		* @return the item itself if the data was imported into it, else the
@@ -14298,9 +14309,8 @@ var paper = (function() {
 		}
 		_importJson(json, exclude) {
 			const data = typeof json === "string" ? JSON.parse(json) : json;
-			const { root } = splitDictionary(data);
-			const props = root?.[0] === this.className && root[1];
-			if (isPlainObject(props)) {
+			const props = getJsonProps(data, this.className);
+			if (props) {
 				const item = importWithStyle(new Style(), () => new this.constructor(Item.NO_INSERT));
 				const defaults = {};
 				const addDefaults = (fields, self, other) => {
@@ -14310,7 +14320,7 @@ var paper = (function() {
 				addDefaults(this._getStyleFields(), this._style, item._style);
 				this._setImported(defaults);
 			}
-			const result = importJsonInto(data, this, exclude);
+			const result = importItems(data, this, exclude);
 			return result === this ? result : this.addChildren([result].flat())?.[0] ?? null;
 		}
 		_setImported(props, exclude) {
@@ -15485,6 +15495,7 @@ var paper = (function() {
 		static {
 			registerClasses$1({ Item: this });
 			Object.assign(this.prototype, {
+				_compactSerialize: false,
 				_name: null,
 				_effects: null,
 				_canApplyMatrix: true,
@@ -15568,11 +15579,16 @@ var paper = (function() {
 	* exported. Items are created without being inserted, except for layers,
 	* which go into the active project, unless they are inside other items.
 	*
-	* In JSON, lists that start with the name of a class describe an object, and
-	* `['#id']` and `['@key']` are references, the latter to definitions of the host,
-	* see `paper/hosted`. `exportJson()` marks lists of plain data that look like
-	* these with a leading `'Array'`, e.g. `['Array', '@home']` for `['@home']`, as
-	* JSON that is written by other means has to.
+	* In JSON, a `$` marks what isn't plain data: `{ $Point: [10, 20] }` and
+	* `{ $Path: { closed: true } }` describe objects of these classes. Gradients
+	* and definitions are in the list of `{ $definitions: […], $root: … }` around
+	* the value, and `{ $: 0 }` refers to the first of them, while
+	* `{ $: 'symbol/Star' }` refers to a definition of the host, see
+	* `paper/hosted`. `exportJson()` adds another `$` to keys of plain data that
+	* start with one, which JSON that is written by other means has to do as well.
+	*
+	* JSON of versions before 1.0 needs to be converted first, with
+	* `convertJson()` of `paper/legacy`.
 	*
 	* @param json the JSON data to import
 	* @return the imported value
@@ -15598,6 +15614,11 @@ var paper = (function() {
 			if (args.length === 1 && ctor.prototype instanceof Item && isPlainObject(args[0])) args[0].insert = false;
 			return new ctor(...args);
 		}, hosting?.hasDefinitions ? (key) => hosting.getDefinition(key) : null));
+	}
+	function importItems(json, target, exclude) {
+		const result = importJsonInto(json, target, exclude);
+		if (Array.isArray(result) && !result.every((item) => item instanceof Item)) throw new Error(`Unable to import JSON without items. Convert JSON of versions before 1.0 with convertJson() of 'paper/legacy'.`);
+		return result;
 	}
 	function importWithStyle(style, importContent) {
 		const { project } = getScope();
@@ -18350,8 +18371,9 @@ var paper = (function() {
 		* Imports (deserializes) the stored JSON data into the project.
 		* Note that the project is not cleared first. You can call
 		* {@link Project#clear()} to do so. In hosted projects, references to the
-		* definitions of the host, as `['@pattern/Dots']`, import as these
-		* definitions, see {@link #host}.
+		* definitions of the host, as `{ $: 'pattern/Dots' }`, import as these
+		* definitions, see {@link #host}. JSON of versions before 1.0 needs to be
+		* converted first, with `convertJson()` of `paper/legacy`.
 		*
 		* @param json the JSON data to import from
 		* @return the imported item
@@ -18359,7 +18381,7 @@ var paper = (function() {
 		importJson(json) {
 			this.activate();
 			const layer = this._activeLayer;
-			const result = importJsonInto(json, layer?.isEmpty() ? layer : null);
+			const result = importItems(json, layer?.isEmpty() ? layer : null);
 			return insertLayers(result, this);
 		}
 		/**
@@ -26578,8 +26600,7 @@ var paper = (function() {
 			super._initializeContent(project);
 		}
 		_serialize(options, dictionary) {
-			const json = super._serialize(options, dictionary);
-			const props = json[1];
+			const props = super._serialize(options, dictionary);
 			const story = this._story;
 			const content = story._content;
 			const runs = story._getRuns();
@@ -26603,7 +26624,7 @@ var paper = (function() {
 				for (const key of paragraphKeys) serializeValue(json, style, key);
 				return json;
 			});
-			return json;
+			return props;
 		}
 		_equals(item) {
 			const story1 = this._story;
@@ -28426,7 +28447,7 @@ var paper = (function() {
 			};
 			for (const key of Style.keys) {
 				const value = style._get(key);
-				if (value !== void 0 && !equals(value, defaults[key])) json[key] = serialize(value);
+				if (value !== void 0 && !equals(value, defaults[key])) json[key] = value;
 			}
 			return json;
 		}
@@ -32048,12 +32069,19 @@ var paper = (function() {
 		const json = node.getAttribute("data-paper-item");
 		if (json) {
 			const { check, item } = JSON.parse(json);
-			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) return importJson(item);
+			if (check === getGeometryHash(node) && !(options.fetchImages === false && hasLinkedRaster(item))) {
+				const imported = importJson(item);
+				return imported instanceof Item ? imported : null;
+			}
 		}
 		return null;
 	}
 	function hasLinkedRaster(json) {
-		return Array.isArray(json) ? json[0] === "Raster" && typeof json[1]?.source === "string" && !/^data:/.test(json[1].source) || json.some(hasLinkedRaster) : isPlainObject(json) && Object.values(json).some(hasLinkedRaster);
+		if (json === null || typeof json !== "object") return false;
+		return [json.$Raster].flat().some((arg) => {
+			const source = arg?.source ?? arg;
+			return typeof source === "string" && !/^data:/.test(source);
+		}) || Object.values(json).some(hasLinkedRaster);
 	}
 	let sandbox;
 	function getSandbox() {

@@ -60,6 +60,7 @@ export type GradientLike = Gradient | GradientStopLike[] | {
  */
 export declare class Gradient extends Base {
     #private;
+    _compactSerialize: boolean;
     _id: number;
     /**
      * Creates a Gradient object from the given stops, white to black if there
@@ -83,7 +84,7 @@ export declare class Gradient extends Base {
      * @param props an object describing the properties to set
      */
     set(props: Exclude<GradientLike, Gradient | GradientStopLike[]>): this;
-    _serialize(options: JsonOptions, dictionary: JsonDictionary): [string];
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): import("../internal.ts").JsonReference;
     _changed(): void;
     _addUser(user: Color | SwatchDefinition): void;
     _removeUser(user: Color | SwatchDefinition): void;

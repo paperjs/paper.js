@@ -594,27 +594,28 @@ export declare class Project extends PaperScopeItem {
     }): string;
     exportJson(options: ExportJsonOptions & {
         asString: false;
-    }): unknown[];
-    exportJson(options?: ExportJsonOptions): string | unknown[];
+    }): object;
+    exportJson(options?: ExportJsonOptions): string | object;
     /**
      * @deprecated use {@link #exportJson()} instead
      */
-    exportJSON(options?: ExportJsonOptions): string | unknown[];
+    exportJSON(options?: ExportJsonOptions): string | object;
     /**
      * Imports (deserializes) the stored JSON data into the project.
      * Note that the project is not cleared first. You can call
      * {@link Project#clear()} to do so. In hosted projects, references to the
-     * definitions of the host, as `['@pattern/Dots']`, import as these
-     * definitions, see {@link #host}.
+     * definitions of the host, as `{ $: 'pattern/Dots' }`, import as these
+     * definitions, see {@link #host}. JSON of versions before 1.0 needs to be
+     * converted first, with `convertJson()` of `paper/legacy`.
      *
      * @param json the JSON data to import from
      * @return the imported item
      */
-    importJson(json: string | unknown[]): Item | Item[];
+    importJson(json: string | object): Item | Item[];
     /**
      * @deprecated use {@link #importJson()} instead
      */
-    importJSON(json: string | unknown[]): Item | Item[];
+    importJSON(json: string | object): Item | Item[];
     /**
      * Exports the project with all its layers and child items as an SVG DOM,
      * all contained in one top level SVG group node.

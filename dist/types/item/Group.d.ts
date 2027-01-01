@@ -215,7 +215,7 @@ export declare class Group extends Item {
     get buffered(): boolean;
     set buffered(buffered: boolean);
     _remove(options?: Parameters<Item['_remove']>[0]): boolean;
-    _serialize(options: JsonOptions, dictionary: JsonDictionary): any[];
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): Record<string, any>;
     _getBounds(matrix: Matrix | null, options: BoundsOptions): Rectangle | {
         rect: Rectangle;
         nonscaling: boolean;

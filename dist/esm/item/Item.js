@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Project, Rectangle, Size, Style, SymbolDefinition, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deprecate, deserialize, equals, expandItem, exportJson, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getScope, getUid, hitTest, hitTestAll, hitTestChildren, hitTestItem, insertItem, insertItems, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, moveItems, registerClasses, removeItems, removeNamed, serialize, setMatrix, setStrokeBounds, shouldInsert, splice, splitDictionary, transformItem, updateActiveLayer, updateBoundsCache } from "../internal.js";
+import { ChangeFlag, CompoundPath, Emitter, Group, HitResult, ItemSelection, Layer, LinkedPoint, LinkedRectangle, Matrix, Path, Point, Project, Rectangle, Size, Style, SymbolDefinition, addNamed, checkName, clearBoundsCache, clone, createTransform, defineEvents, defineStyleAccessors, deprecate, deserialize, equals, expandItem, exportJson, findFeature, getCachedBounds, getCombinedBounds, getFeature, getItemBounds, getItems, getJsonProps, getScope, getUid, hitTest, hitTestAll, hitTestChildren, hitTestItem, insertItem, insertItems, intersectsItem, isPlainObject, isZero, itemStyleDefaults, matchItem, moveItems, registerClasses, removeItems, removeNamed, serialize, setMatrix, setStrokeBounds, shouldInsert, splice, transformItem, updateActiveLayer, updateBoundsCache } from "../internal.js";
 const { min, max } = Math;
 const previewBoundsOptions = { stroke: true, shadow: true };
 /**
@@ -185,9 +185,7 @@ export class Item extends Emitter {
         // Serialize style fields, but only if they differ from defaults. The paths
         // of compound paths serialize their own, see Path#style:
         serializeFields(this._getStyleFields(), this._style);
-        // There is no compact form for Item serialization, we always keep the
-        // class.
-        return [this.className, props];
+        return props;
     }
     /**
      * Called whenever a change occurs in this item or
@@ -1897,7 +1895,8 @@ export class Item extends Emitter {
      * {@link Item#children} list. Note that not all type of items can have
      * children. In hosted projects, references to the
      * definitions of the host import as these definitions, see
-     * {@link Project#host}.
+     * {@link Project#host}. JSON of versions before 1.0 needs to be converted
+     * first, with `convertJson()` of `paper/legacy`.
      *
      * @param json the JSON data to import from
      * @return the item itself if the data was imported into it, else the
@@ -1917,9 +1916,8 @@ export class Item extends Emitter {
     // Project#importContent() of paper/hosted:
     _importJson(json, exclude) {
         const data = typeof json === 'string' ? JSON.parse(json) : json;
-        const { root } = splitDictionary(data);
-        const props = root?.[0] === this.className && root[1];
-        if (isPlainObject(props)) {
+        const props = getJsonProps(data, this.className);
+        if (props) {
             // Importing into this item: first reset the fields that the JSON
             // leaves out to the values of a new item, so it ends up the same
             // as a newly imported one (#1425):
@@ -1942,7 +1940,7 @@ export class Item extends Emitter {
         // Try importing into `this`. If another item is returned, try adding
         // it as a child (this won't be successful on some classes, returning
         // null).
-        const result = importJsonInto(data, this, exclude);
+        const result = importItems(data, this, exclude);
         return result === this
             ? result
             : this.addChildren([result].flat())?.[0] ?? null;
@@ -3193,6 +3191,7 @@ export class Item extends Emitter {
     static {
         registerClasses({ Item: this });
         Object.assign(this.prototype, {
+            _compactSerialize: false, // Always include the class name for items
             _name: null,
             _effects: null,
             // Whether the item can apply its matrix to its content. Exceptions are
@@ -3292,11 +3291,16 @@ export class Item extends Emitter {
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project, unless they are inside other items.
  *
- * In JSON, lists that start with the name of a class describe an object, and
- * `['#id']` and `['@key']` are references, the latter to definitions of the host,
- * see `paper/hosted`. `exportJson()` marks lists of plain data that look like
- * these with a leading `'Array'`, e.g. `['Array', '@home']` for `['@home']`, as
- * JSON that is written by other means has to.
+ * In JSON, a `$` marks what isn't plain data: `{ $Point: [10, 20] }` and
+ * `{ $Path: { closed: true } }` describe objects of these classes. Gradients
+ * and definitions are in the list of `{ $definitions: […], $root: … }` around
+ * the value, and `{ $: 0 }` refers to the first of them, while
+ * `{ $: 'symbol/Star' }` refers to a definition of the host, see
+ * `paper/hosted`. `exportJson()` adds another `$` to keys of plain data that
+ * start with one, which JSON that is written by other means has to do as well.
+ *
+ * JSON of versions before 1.0 needs to be converted first, with
+ * `convertJson()` of `paper/legacy`.
  *
  * @param json the JSON data to import
  * @return the imported value
@@ -3316,9 +3320,8 @@ export function insertLayers(value, project) {
 }
 // Imports JSON data into the target if it is of the class of the data's root,
 // see Item#importJson() and Project#importJson(). The host of the target's
-// project, or else of the active one, resolves references of the form
-// `['@key']` if it has definitions, and the target keeps the fields in
-// `exclude`:
+// project, or else of the active one, resolves references to keys if it has
+// definitions, and the target keeps the fields in `exclude`:
 export function importJsonInto(json, target, exclude) {
     const hosting = (target?._project ?? getScope().project)?._hosting;
     // Styles leave out what is at its default, so the items start from clean
@@ -3341,6 +3344,16 @@ export function importJsonInto(json, target, exclude) {
         }
         return new ctor(...args);
     }, hosting?.hasDefinitions ? key => hosting.getDefinition(key) : null));
+}
+// Imports the JSON data of items, see importJsonInto(), which in the form of
+// older versions reads as a list of plain data:
+export function importItems(json, target, exclude) {
+    const result = importJsonInto(json, target, exclude);
+    if (Array.isArray(result) &&
+        !result.every(item => item instanceof Item)) {
+        throw new Error(`Unable to import JSON without items. Convert JSON of versions before 1.0 with convertJson() of 'paper/legacy'.`);
+    }
+    return result;
 }
 // Imports content with `style` as the project's current style, which the
 // items created take as their default, also text in place of the host's

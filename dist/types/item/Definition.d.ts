@@ -4,6 +4,7 @@ import type { Project } from './Project.ts';
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts';
 export declare class Definition extends Base {
     _name: string | null;
+    _compactSerialize: boolean;
     _key: string | null | undefined;
     _id: number;
     readonly project: Project;

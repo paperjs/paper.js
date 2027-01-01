@@ -42,7 +42,7 @@ export declare class TextItem extends Item {
     _visibleEnd: number;
     _outlines: TextOutline[] | null;
     _initializeContent(project: Project): void;
-    _serialize(options: JsonOptions, dictionary: JsonDictionary): any[];
+    _serialize(options: JsonOptions, dictionary: JsonDictionary): Record<string, any>;
     _equals(item: TextItem): boolean;
     _changed(flags: number): void;
     _getCurrentStyle(project: Project): Style | null;

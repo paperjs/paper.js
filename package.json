@@ -65,6 +65,10 @@
       "types": "./dist/types/smoothing/index.d.ts",
       "default": "./dist/esm/smoothing/index.js"
     },
+    "./legacy": {
+      "types": "./dist/types/legacy/index.d.ts",
+      "default": "./dist/esm/legacy/index.js"
+    },
     "./fontkit": {
       "types": "./dist/types/fontkit/index.d.ts",
       "default": "./dist/esm/fontkit/index.js"

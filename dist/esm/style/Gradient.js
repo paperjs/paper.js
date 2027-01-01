@@ -62,6 +62,8 @@ import { Base, ColorUsers, GradientStop, SwatchDefinition, getUid, isPlainObject
 export class Gradient extends Base {
     static {
         registerClasses({ Gradient: this });
+        // JSON refers to gradients, see #_serialize():
+        this.prototype._compactSerialize = true;
     }
     _id;
     #stops;

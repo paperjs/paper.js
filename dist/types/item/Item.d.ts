@@ -118,6 +118,7 @@ export declare class Item extends Emitter {
     _selection: number;
     _selectBounds: boolean;
     _serializeFields: Record<string, any>;
+    _compactSerialize: boolean;
     _attributes: string[];
     _prioritize: string[];
     _boundsOptions: BoundsOptions;
@@ -168,7 +169,7 @@ export declare class Item extends Emitter {
     constructor(props?: any, point?: PointLike);
     _initializeContent(project: Project): void;
     _getCurrentStyle(project: Project): Style | null;
-    _serialize(options: JsonOptions, dictionary: JsonDictionary, exclude?: Record<string, boolean>): any[];
+    _serialize(options: JsonOptions, dictionary: JsonDictionary, exclude?: Record<string, boolean>): Record<string, any>;
     /**
      * Called whenever a change occurs in this item or
      * its sub-elements, such as Segments, Curves, Styles, etc.
@@ -1234,12 +1235,12 @@ export declare class Item extends Emitter {
     }): string;
     exportJson(options: ExportJsonOptions & {
         asString: false;
-    }): unknown[];
-    exportJson(options?: ExportJsonOptions): string | unknown[];
+    }): Record<string, unknown>;
+    exportJson(options?: ExportJsonOptions): string | Record<string, unknown>;
     /**
      * @deprecated use {@link #exportJson()} instead
      */
-    exportJSON(options?: ExportJsonOptions): string | unknown[];
+    exportJSON(options?: ExportJsonOptions): string | Record<string, unknown>;
     /**
      * Imports (deserializes) the stored JSON data into this item. If the data
      * describes an item of the same class as the item, the data is imported
@@ -1247,18 +1248,19 @@ export declare class Item extends Emitter {
      * {@link Item#children} list. Note that not all type of items can have
      * children. In hosted projects, references to the
      * definitions of the host import as these definitions, see
-     * {@link Project#host}.
+     * {@link Project#host}. JSON of versions before 1.0 needs to be converted
+     * first, with `convertJson()` of `paper/legacy`.
      *
      * @param json the JSON data to import from
      * @return the item itself if the data was imported into it, else the
      *     imported item added as its child, or `null` if it can't have children
      */
-    importJson(json: string | unknown[]): Item | null;
+    importJson(json: string | object): Item | null;
     /**
      * @deprecated use {@link #importJson()} instead
      */
-    importJSON(json: string | unknown[]): Item | null;
-    _importJson(json: string | unknown[], exclude?: Record<string, boolean>): Item | null;
+    importJSON(json: string | object): Item | null;
+    _importJson(json: string | object, exclude?: Record<string, boolean>): Item | null;
     _setImported(props: Record<string, any>, exclude?: Record<string, boolean>): this;
     /**
      * Exports the item with its content and child items as an SVG DOM. With
@@ -2986,18 +2988,24 @@ export interface Item extends ItemStyleProperties {
  * exported. Items are created without being inserted, except for layers,
  * which go into the active project, unless they are inside other items.
  *
- * In JSON, lists that start with the name of a class describe an object, and
- * `['#id']` and `['@key']` are references, the latter to definitions of the host,
- * see `paper/hosted`. `exportJson()` marks lists of plain data that look like
- * these with a leading `'Array'`, e.g. `['Array', '@home']` for `['@home']`, as
- * JSON that is written by other means has to.
+ * In JSON, a `$` marks what isn't plain data: `{ $Point: [10, 20] }` and
+ * `{ $Path: { closed: true } }` describe objects of these classes. Gradients
+ * and definitions are in the list of `{ $definitions: […], $root: … }` around
+ * the value, and `{ $: 0 }` refers to the first of them, while
+ * `{ $: 'symbol/Star' }` refers to a definition of the host, see
+ * `paper/hosted`. `exportJson()` adds another `$` to keys of plain data that
+ * start with one, which JSON that is written by other means has to do as well.
+ *
+ * JSON of versions before 1.0 needs to be converted first, with
+ * `convertJson()` of `paper/legacy`.
  *
  * @param json the JSON data to import
  * @return the imported value
  */
-export declare function importJson(json: string | unknown[]): unknown;
+export declare function importJson(json: string | object): unknown;
 export declare function insertLayers<T>(value: T, project: Project): T;
-export declare function importJsonInto(json: string | any[], target?: Item | null, exclude?: Record<string, boolean>): any;
+export declare function importJsonInto(json: string | object, target?: Item | null, exclude?: Record<string, boolean>): any;
+export declare function importItems(json: string | object, target?: Item | null, exclude?: Record<string, boolean>): any;
 export declare function importWithStyle<T>(style: Style, importContent: () => T): T;
 export declare function countDrawHandlers(item: Item, sign: number): void;
 export {};

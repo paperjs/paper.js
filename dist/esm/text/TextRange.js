@@ -10,7 +10,7 @@
  * All rights reserved.
  */
 var _a;
-import { Base, Style, clamp, defineStyleAccessors, equals, registerClasses, serialize, textStyleDefaults } from "../internal.js";
+import { Base, Style, clamp, defineStyleAccessors, equals, registerClasses, textStyleDefaults } from "../internal.js";
 const { min, max } = Math;
 /**
  * A part of a {@link TextStory}'s content, from its {@link #start} to its
@@ -116,7 +116,7 @@ export class TextRange extends Base {
         for (const key of Style.keys) {
             const value = style._get(key);
             if (value !== undefined && !equals(value, defaults[key])) {
-                json[key] = serialize(value);
+                json[key] = value;
             }
         }
         return json;
