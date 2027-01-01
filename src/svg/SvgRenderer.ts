@@ -224,7 +224,12 @@ export class SvgRenderer implements ViewRenderer {
     const dirty = this.#dirty
     // Unmount items that were removed from this project:
     for (const item of [...this.#entries.keys()]) {
-      if (item._project !== project || !item.isInserted() || item._clipMask) {
+      if (
+        item._project !== project ||
+        !item.isInserted() ||
+        item._clipMask ||
+        this.#isInsideEffect(item)
+      ) {
         this.#unmountItem(item)
       }
     }
@@ -284,8 +289,10 @@ export class SvgRenderer implements ViewRenderer {
     dirty.clear()
 
     for (const [item, flags] of items) {
-      // Skip items whose ancestor is rendered as a non-container effect:
+      // Items inside of effects are part of their output, also those that were
+      // just moved there:
       if (this.#isInsideEffect(item)) {
+        this.#unmountItem(item)
         continue
       }
       const entry = this.#entries.get(item)
@@ -297,19 +304,9 @@ export class SvgRenderer implements ViewRenderer {
       } else if (flags !== ChangeFlag.STRUCTURE) {
         const wasContainer = entry.isContainer
         this.#updateItem(item, entry, flags)
-        if (wasContainer && !entry.isContainer) {
-          // Group gained an effect replacement; unmount its live children:
-          for (const child of (item as Group)._children) {
-            this.#unmountItem(child)
-          }
-        } else if (!wasContainer && entry.isContainer) {
+        if (!wasContainer && entry.isContainer) {
           // Group lost an effect replacement; mount its live children:
-          for (const child of (item as Group)._children) {
-            if (!child._clipMask) {
-              this.#mountTree(child)
-            }
-          }
-          parentsToOrder.add(item)
+          this.#mountChildren(item as Group, entry)
         }
       }
     }
@@ -371,14 +368,18 @@ export class SvgRenderer implements ViewRenderer {
   #mountTree(item: Item): ItemEntry | undefined {
     const entry = this.#mountItem(item)
     if (entry?.isContainer) {
-      for (const child of (item as Group)._children) {
-        if (!child._clipMask && !this.#entries.has(child)) {
-          this.#mountTree(child)
-        }
-      }
-      this.#syncChildOrder(item as Group, entry.element)
+      this.#mountChildren(item as Group, entry)
     }
     return entry
+  }
+
+  #mountChildren(item: Group, entry: ItemEntry) {
+    for (const child of item._children) {
+      if (!child._clipMask && !this.#entries.has(child)) {
+        this.#mountTree(child)
+      }
+    }
+    this.#syncChildOrder(item, entry.element)
   }
 
   #mountItem(item: Item): ItemEntry | undefined {
@@ -415,6 +416,12 @@ export class SvgRenderer implements ViewRenderer {
     )
     if (nextElement !== entry.element && this.#preventedItems.has(item)) {
       nextElement.style.display = 'none'
+    }
+    if (entry.isContainer && !nextIsContainer) {
+      // Group gained an effect replacement; unmount its live children:
+      for (const child of (item as Group)._children) {
+        this.#unmountItem(child)
+      }
     }
     entry.element = nextElement
     entry.node = nextNode

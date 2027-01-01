@@ -6,3 +6,8 @@
   part of saved or exported projects.
 - Add `settings.unfocusedOpacity`, the opacity of all around the focused group,
   `0.5` by default.
+
+### Fixed
+
+- Fix items that the SVG renderer also kept drawing on their own after they were
+  moved into groups with effects.
