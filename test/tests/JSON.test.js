@@ -417,6 +417,53 @@ describe('JSON', () => {
     testExportImportJson(paper.project)
   })
 
+  test('Lists of plain data that look like types or references', () => {
+    const lists = {
+      reference: ['#1'],
+      key: ['@home'],
+      type: ['Path', {}],
+      point: ['Point', 1, 2],
+      marked: ['Array', '#1'],
+      nested: [['#1'], { deep: ['Group'] }]
+    }
+    // The gradient adds a dictionary, whose references these aren't:
+    const path = new Path({
+      fillColor: {
+        gradient: { stops: ['red', 'blue'] },
+        origin: 0,
+        destination: 9
+      },
+      segments: [{ point: [0, 0], data: lists }],
+      data: lists
+    })
+    const imported = importJson(path.exportJson())
+    equals(imported.data, lists)
+    equals(imported.segments[0].data, lists)
+    equals(imported.fillColor.gradient.stops.length, 2)
+    // Also as values of their own, e.g. the preferences of scripts:
+    equals(importJson(exportJson(lists)), lists)
+    for (const list of Object.values(lists)) {
+      equals(importJson(exportJson(list)), list)
+    }
+  })
+
+  test('exportJson() only marks lists that look like types or references', () => {
+    const data = {
+      colors: ['#ff0000'],
+      others: ['#ff0000', '#00ff00'],
+      words: ['a', 'b'],
+      point: new Point(1, 2),
+      empty: []
+    }
+    equals(JSON.parse(exportJson(data)), {
+      colors: ['Array', '#ff0000'],
+      others: ['#ff0000', '#00ff00'],
+      words: ['a', 'b'],
+      point: ['Point', 1, 2],
+      empty: []
+    })
+  })
+
   test('Color', () => {
     new Path({
       fillColor: new Color(1, 1, 0, 0.5)
