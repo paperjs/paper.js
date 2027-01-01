@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Stroke Profiles</title>
+    <title>Pen Profiles</title>
     <link rel="stylesheet" href="../css/style.css">
     <style>
         body {
@@ -89,38 +89,38 @@
         // The profiles, as stops at fractions of the path's length:
         var profiles = {
             'Swell': [
-                { at: 0, width: 0.2 },
-                { at: 0.5, width: 1.6 },
-                { at: 1, width: 0.2 }
+                { at: 0, scale: 0.2 },
+                { at: 0.5, scale: 1.6 },
+                { at: 1, scale: 0.2 }
             ],
-            'Taper': [{ at: 0, width: 1.4 }, { at: 1, width: 0.05 }],
+            'Taper': [{ at: 0, scale: 1.4 }, { at: 1, scale: 0.05 }],
             'Brush': [
-                { at: 0, width: 0 },
-                { at: 0.12, width: 1.2 },
-                { at: 0.7, width: 0.8 },
-                { at: 1, width: 0 }
+                { at: 0, scale: 0 },
+                { at: 0.12, scale: 1.2 },
+                { at: 0.7, scale: 0.8 },
+                { at: 1, scale: 0 }
             ],
             'Beads': [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
                 .map(function(at, i) {
-                    return { at: at, width: i % 2 ? 1.4 : 0.4 };
+                    return { at: at, scale: i % 2 ? 1.4 : 0.4 };
                 }),
             'Steps': [
-                { at: 0, width: 0.5 },
-                { at: 0.33, width: 0.5 },
-                { at: 0.33, width: 1.2 },
-                { at: 0.66, width: 1.2 },
-                { at: 0.66, width: 0.3 },
-                { at: 1, width: 0.3 }
+                { at: 0, scale: 0.5 },
+                { at: 0.33, scale: 0.5 },
+                { at: 0.33, scale: 1.2 },
+                { at: 0.66, scale: 1.2 },
+                { at: 0.66, scale: 0.3 },
+                { at: 1, scale: 0.3 }
             ],
-            'Broad nib': [{ at: 0, width: 1.3, aspect: 0.12, angle: -35 }],
+            'Broad nib': [{ at: 0, scale: 1.3, ratio: 0.12, angle: -35 }],
             'Pressure': [
-                { at: 0, width: 0.2, aspect: 0.15, angle: -35 },
-                { at: 0.3, width: 1.4 },
-                { at: 0.7, width: 1.1 },
-                { at: 1, width: 0.2 }
+                { at: 0, scale: 0.2, ratio: 0.15, angle: -35 },
+                { at: 0.3, scale: 1.4 },
+                { at: 0.7, scale: 1.1 },
+                { at: 1, scale: 0.2 }
             ],
             'Twist': [
-                { at: 0, width: 1.2, aspect: 0.15, angle: 0 },
+                { at: 0, scale: 1.2, ratio: 0.15, angle: 0 },
                 { at: 1, angle: 360 }
             ],
             'Uniform': []
@@ -139,7 +139,7 @@
         var envelope = new Group();
         var path;
         var drawing;
-        // What the mouse drags: 'width' (with the angle), 'aspect', 'stop',
+        // What the mouse drags: 'scale' (with the angle), 'ratio', 'stop',
         // 'segment', 'handle-in', 'handle-out', or nothing:
         var drag = null;
         var selected = null;
@@ -147,8 +147,8 @@
         var isPanning = false;
         var info = document.getElementById('info');
         var inputs = {
-            width: document.getElementById('stop-width'),
-            aspect: document.getElementById('stop-aspect'),
+            scale: document.getElementById('stop-scale'),
+            ratio: document.getElementById('stop-ratio'),
             angle: document.getElementById('stop-angle'),
             offset: document.getElementById('stop-offset')
         };
@@ -188,11 +188,11 @@
 
         function applyProfile(name) {
             var length = path.length;
-            path.strokeProfile = profiles[name].map(function(entry) {
+            path.penProfile = profiles[name].map(function(entry) {
                 return {
                     offset: entry.at * length,
-                    width: entry.width,
-                    aspect: entry.aspect,
+                    scale: entry.scale,
+                    ratio: entry.ratio,
                     angle: entry.angle
                 };
             });
@@ -215,12 +215,12 @@
         function getPen(offset, stop) {
             var loc = path.getLocationAt(offset) || path.getLocationAt(
                     offset > 0 ? path.length : 0),
-                pen = stop || path.getStrokeProfileAt(offset),
-                radius = settings.width * pen.width / 2;
+                pen = stop || path.getPenAt(offset),
+                radius = settings.width * pen.scale / 2;
             return {
                 point: loc.point,
                 major: new Point(radius, 0).rotate(pen.angle),
-                minor: new Point(0, radius * pen.aspect).rotate(pen.angle),
+                minor: new Point(0, radius * pen.ratio).rotate(pen.angle),
                 stop: pen
             };
         }
@@ -246,7 +246,7 @@
                 strokeColor: '#222',
                 strokeWidth: 1,
                 strokeScaling: false,
-                strokeProfile: null,
+                penProfile: null,
                 selected: false,
                 onDrawSelection: null
             });
@@ -256,8 +256,8 @@
 
         // Draws the pen of a stop with the canvas context, in the pixels of
         // the view: its ellipse, its center to move it, a handle at the end of
-        // its width to change it and the angle, and one at the end of its
-        // height to change the aspect. The values that the stop takes from the
+        // its width to change the scale and the angle, and one at the end of its
+        // height to change the ratio. The values that the stop takes from the
         // stops around it are faded:
         function drawMarker(ctx, matrix, pen, stop, isSelected) {
             var size = 9,
@@ -286,7 +286,7 @@
             }
 
             ctx.lineWidth = 1.5;
-            setStyle('aspect');
+            setStyle('ratio');
             ctx.setLineDash([4, 3]);
             ctx.beginPath();
             ctx.ellipse(center.x, center.y, major.length, minor.length, angle,
@@ -300,13 +300,13 @@
             ctx.stroke();
             setStyle(null);
             drawSquare(center, size, Math.PI / 4);
-            setStyle('width');
+            setStyle('scale');
             ctx.beginPath();
             ctx.arc(center.x + major.x, center.y + major.y, 4.5, 0,
                     2 * Math.PI);
             ctx.fill();
             ctx.stroke();
-            setStyle('aspect');
+            setStyle('ratio');
             drawSquare(center + minor, size * 2 / 3, angle);
         }
 
@@ -316,7 +316,7 @@
             var ctx = event.context,
                 matrix = event.matrix;
             if (settings.showStops) {
-                (path.strokeProfile || []).forEach(function(stop) {
+                (path.penProfile || []).forEach(function(stop) {
                     drawMarker(ctx, matrix, getPen(stop.offset,
                             getFullStop(stop)), stop, stop === selected);
                 });
@@ -327,8 +327,8 @@
 
         // The stop with the values that it leaves to the stops around it:
         function getFullStop(stop) {
-            var pen = path.getStrokeProfileAt(stop.offset);
-            ['width', 'aspect', 'angle'].forEach(function(key) {
+            var pen = path.getPenAt(stop.offset);
+            ['scale', 'ratio', 'angle'].forEach(function(key) {
                 if (stop[key] != null)
                     pen[key] = stop[key];
             });
@@ -343,7 +343,7 @@
             // bounds measure it:
             path.getStrokeBounds();
             drawEnvelope();
-            info.textContent = (path.strokeProfile || []).length + ' stops, '
+            info.textContent = (path.penProfile || []).length + ' stops, '
                     + path.curves.length + ' curves, outlined in '
                     + (Date.now() - time) + ' ms.';
             updatePanel();
@@ -359,11 +359,11 @@
         function updatePanel() {
             var stop = selected && selected.path && getFullStop(selected);
             smoothInput.disabled = !stop;
-            smoothInput.checked = !stop || selected.smooth;
+            smoothInput.value = String(stop ? selected.smooth : null);
             for (var key in inputs) {
                 var input = inputs[key],
                     value = !stop ? ''
-                        : key === 'width' || key === 'aspect'
+                        : key === 'scale' || key === 'ratio'
                             ? Math.round(stop[key] * 100)
                             : Math.round(key === 'offset' ? selected.offset
                                 : stop[key]),
@@ -379,14 +379,14 @@
         // Finds the stop or the handle of a stop at the point:
         function hitStop(point) {
             var tolerance = 8 / view.zoom,
-                stops = path.strokeProfile || [];
+                stops = path.penProfile || [];
             for (var i = stops.length - 1; i >= 0; i--) {
                 var stop = stops[i],
                     pen = getPen(stop.offset, getFullStop(stop));
                 if (point.getDistance(pen.point + pen.major) < tolerance)
-                    return { type: 'width', stop: stop };
+                    return { type: 'scale', stop: stop };
                 if (point.getDistance(pen.point + pen.minor) < tolerance)
-                    return { type: 'aspect', stop: stop };
+                    return { type: 'ratio', stop: stop };
                 if (point.getDistance(pen.point) < tolerance)
                     return { type: 'stop', stop: stop };
             }
@@ -435,7 +435,7 @@
                 if (hit.type === 'stop' && event.modifiers.alt) {
                     // Copy the stop and drag the copy, as in Illustrator:
                     stop = stop.clone();
-                    path.strokeProfile = path.strokeProfile.concat(stop);
+                    path.penProfile = path.penProfile.concat(stop);
                 }
                 drag = { type: hit.type, stop: stop };
                 select(stop);
@@ -448,12 +448,12 @@
                     && (hit = hitEnvelope(event.point))) {
                 // Dragging out from the stroke adds a stop there, with the
                 // width that the profile has there, and changes it:
-                var added = new StrokeProfileStop({
+                var added = new PenStop({
                     offset: hit.offset,
-                    width: path.getStrokeProfileAt(hit.offset).width
+                    scale: path.getPenAt(hit.offset).scale
                 });
-                path.strokeProfile = (path.strokeProfile || []).concat(added);
-                drag = { type: 'width', stop: added, keepAngle: true };
+                path.penProfile = (path.penProfile || []).concat(added);
+                drag = { type: 'scale', stop: added, keepAngle: true };
                 select(added);
             } else {
                 select(null);
@@ -476,7 +476,7 @@
                 update();
             } else if (drag) {
                 var stop = drag.stop;
-                if (drag.type === 'width') {
+                if (drag.type === 'scale') {
                     var pen = getPen(stop.offset, getFullStop(stop)),
                         vector = event.point - pen.point;
                     if (drag.keepAngle || event.modifiers.shift) {
@@ -490,12 +490,12 @@
                         stop.angle = angle + ((vector.angle - angle) % 360
                                 + 540) % 360 - 180;
                     }
-                    stop.width = Math.round(2 * vector.length
+                    stop.scale = Math.round(2 * vector.length
                             / settings.width * 100) / 100;
-                } else if (drag.type === 'aspect') {
+                } else if (drag.type === 'ratio') {
                     var pen = getPen(stop.offset, getFullStop(stop)),
                         height = (event.point - pen.point).project(pen.minor);
-                    stop.aspect = Math.round(height.length
+                    stop.ratio = Math.round(height.length
                             / pen.major.length * 100) / 100;
                 } else if (drag.type === 'stop') {
                     stop.offset = path.getNearestLocation(event.point).offset;
@@ -539,7 +539,7 @@
             }
             if ((event.key === 'backspace' || event.key === 'delete')
                     && selected && document.activeElement === document.body) {
-                path.strokeProfile = path.strokeProfile.filter(function(stop) {
+                path.penProfile = path.penProfile.filter(function(stop) {
                     return stop !== selected;
                 });
                 select(null);
@@ -593,7 +593,7 @@
             input.addEventListener('input', function() {
                 if (selected && input.value !== '') {
                     var value = +input.value;
-                    selected[key] = key === 'width' || key === 'aspect'
+                    selected[key] = key === 'scale' || key === 'ratio'
                             ? value / 100 : value;
                     update();
                 }
@@ -603,7 +603,7 @@
         // Logs what it takes to outline the path again, and copies it:
         smoothInput.addEventListener('input', function() {
             if (selected) {
-                selected.smooth = smoothInput.checked;
+                selected.smooth = JSON.parse(smoothInput.value);
                 update();
             }
         });
@@ -616,14 +616,14 @@
                 strokeWidth: path.strokeWidth,
                 strokeCap: path.strokeCap,
                 strokeJoin: path.strokeJoin,
-                strokeProfile: (path.strokeProfile || []).map(function(stop) {
+                penProfile: (path.penProfile || []).map(function(stop) {
                     var entry = { offset: stop.offset };
-                    ['width', 'aspect', 'angle'].forEach(function(key) {
+                    ['scale', 'ratio', 'angle'].forEach(function(key) {
                         if (stop[key] != null)
                             entry[key] = stop[key];
                     });
-                    if (!stop.smooth)
-                        entry.smooth = false;
+                    if (stop.smooth != null)
+                        entry.smooth = stop.smooth;
                     return entry;
                 })
             });
@@ -645,7 +645,7 @@
 <body>
     <canvas id="canvas" resize></canvas>
     <div class="panel">
-        <h1>Stroke Profiles</h1>
+        <h1>Pen Profiles</h1>
         <label>Path
             <select id="preset">
                 <option>Wave</option>
@@ -674,17 +674,21 @@
         <label>Outline <input id="show-selection" type="checkbox" checked></label>
         <label>Selection <input id="selection-color" type="color" value="#00a0ff"></label>
         <div class="stop">
-            <label>Width % <input id="stop-width" type="number" min="0" step="5" disabled></label>
-            <label>Aspect % <input id="stop-aspect" type="number" min="0" step="5" disabled></label>
+            <label>Scale % <input id="stop-scale" type="number" min="0" step="5" disabled></label>
+            <label>Ratio % <input id="stop-ratio" type="number" min="0" step="5" disabled></label>
             <label>Angle ° <input id="stop-angle" type="number" step="5" disabled></label>
             <label>Offset <input id="stop-offset" type="number" min="0" step="1" disabled></label>
-            <label>Smooth <input id="stop-smooth" type="checkbox" checked disabled></label>
+            <label>Smooth <select id="stop-smooth" disabled>
+                <option value="null">Automatic</option>
+                <option value="true">Always</option>
+                <option value="false">Never</option>
+            </select></label>
         </div>
         <div class="info">
             <p id="info"></p>
             <p>Drag out from the stroke to add a stop. Drag the round handle
-            of a stop to change its width and angle, with Shift only its
-            width, the square one to change its aspect, and the stop itself
+            of a stop to change its scale and angle, with Shift only its
+            scale, the square one to change its ratio, and the stop itself
             to move it along the path. Alt-drag copies a stop, Delete removes
             the selected one. Drag the path's points and handles: the stops
             stay between the same segments. Draw a new path in the empty
@@ -698,7 +702,7 @@
             through <code>onDrawSelection</code>.</p>
             <p><button id="log">Log path</button> logs the path and its
             profile to the console, and copies them.</p>
-            <a id="export" href="#" download="StrokeProfile.json">Export JSON</a>
+            <a id="export" href="#" download="PenProfile.json">Export JSON</a>
         </div>
     </div>
 </body>

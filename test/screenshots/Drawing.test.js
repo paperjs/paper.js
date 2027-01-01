@@ -442,7 +442,7 @@ describe('Strokes', () => {
   })
 })
 
-describe('Stroke profiles', () => {
+describe('Pen profiles', () => {
   test('Tapers, pens, fills, gradients and effects', async () => {
     createScene(300, 240)
     // A taper, and a stroke that swells and thins like pressure:
@@ -453,9 +453,9 @@ describe('Stroke profiles', () => {
       ],
       strokeColor: 'black',
       strokeWidth: 16,
-      strokeProfile: [
-        { offset: 0, width: 0.1, smooth: false },
-        { offset: 110, width: 1.5, smooth: false }
+      penProfile: [
+        { offset: 0, scale: 0.1, smooth: false },
+        { offset: 110, scale: 1.5, smooth: false }
       ]
     })
     const wave = new Path({
@@ -468,10 +468,10 @@ describe('Stroke profiles', () => {
       strokeWidth: 20
     })
     wave.smooth({ type: 'catmull-rom' })
-    wave.strokeProfile = [
-      { offset: 0, width: 0.1 },
-      { offset: wave.length * 0.4, width: 1.2 },
-      { offset: wave.length, width: 0.1 }
+    wave.penProfile = [
+      { offset: 0, scale: 0.1 },
+      { offset: wave.length * 0.4, scale: 1.2 },
+      { offset: wave.length, scale: 0.1 }
     ]
     // A broad nib, a flat pen held at an angle:
     const nib = new Path({
@@ -487,7 +487,7 @@ describe('Stroke profiles', () => {
       strokeJoin: 'round'
     })
     nib.smooth({ type: 'catmull-rom' })
-    nib.strokeProfile = [{ offset: 0, aspect: 0.15, angle: -35 }]
+    nib.penProfile = [{ offset: 0, ratio: 0.15, angle: -35 }]
     // A closed path, and fills under and over the profile:
     const ring = Path.circle({
       center: [55, 155],
@@ -495,9 +495,9 @@ describe('Stroke profiles', () => {
       strokeColor: '#e63',
       strokeWidth: 12
     })
-    ring.strokeProfile = [
-      { offset: 0, width: 0.3 },
-      { offset: ring.length / 2, width: 1.5 }
+    ring.penProfile = [
+      { offset: 0, scale: 0.3 },
+      { offset: ring.length / 2, scale: 1.5 }
     ]
     ;['fill', 'stroke'].forEach((paintOrder, i) => {
       const square = Path.rectangle({
@@ -508,9 +508,9 @@ describe('Stroke profiles', () => {
         strokeWidth: 14,
         paintOrder
       })
-      square.strokeProfile = [
-        { offset: 0, width: 0.2, smooth: false },
-        { offset: square.length, width: 1.6, smooth: false }
+      square.penProfile = [
+        { offset: 0, scale: 0.2, smooth: false },
+        { offset: square.length, scale: 1.6, smooth: false }
       ]
     })
     // A gradient as the stroke color, and an effect before the profile, whose
@@ -528,10 +528,10 @@ describe('Stroke profiles', () => {
       strokeWidth: 18,
       strokeCap: 'round'
     })
-    gradient.strokeProfile = [
-      { offset: 0, width: 0.3 },
-      { offset: 60, width: 1 },
-      { offset: 120, width: 0.3 }
+    gradient.penProfile = [
+      { offset: 0, scale: 0.3 },
+      { offset: 60, scale: 1 },
+      { offset: 120, scale: 0.3 }
     ]
     const offset = Path.rectangle({
       point: [195, 195],
@@ -539,9 +539,9 @@ describe('Stroke profiles', () => {
       strokeColor: 'black',
       strokeWidth: 6
     })
-    offset.strokeProfile = [
-      { offset: 0, width: 0.3, smooth: false },
-      { offset: offset.length, width: 2, smooth: false }
+    offset.penProfile = [
+      { offset: 0, scale: 0.3, smooth: false },
+      { offset: offset.length, scale: 2, smooth: false }
     ]
     offset.addEffect({ type: 'offset', parameters: { distance: 6 } })
     await expectScene()

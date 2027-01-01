@@ -29,8 +29,8 @@ import {
   SegmentSelection,
   Shape,
   Size,
-  StrokeProfile,
-  StrokeProfileStop,
+  PenProfile,
+  PenStop,
   compareCurves,
   createArcAround,
   createArcPath,
@@ -57,18 +57,18 @@ import {
   getSegmentHandleBounds,
   getSegmentStrokeBounds,
   getStrokeMatrix,
-  getStrokeProfileAt,
+  getPenProfileAt,
   hitTestPath,
   interpolateParts,
-  interpolateStrokeProfiles,
+  interpolatePenProfiles,
   isPlainObject,
   push,
   registerClasses,
   removeNamed,
-  setStrokeProfileRuns,
+  setPenProfileRuns,
   simplifyPath,
   smoothPath,
-  takeStrokeProfile
+  takePenProfile
 } from '../internal.ts'
 import type { InsertOptions, ItemProps } from '../item/props.ts'
 import type { PointLike } from '../basic/Point.ts'
@@ -87,7 +87,7 @@ import type { SegmentValues } from '../values/path.ts'
 import type { ProfilePart, ProfileRun } from '../values/profile.ts'
 import type { PathProps, RectangleProps } from './shapes.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
-import type { StrokeProfileStopProps } from './StrokeProfileStop.ts'
+import type { LegacyStop, PenStopLike } from './PenStop.ts'
 import type { DrawParam, SelectionTarget } from '../item/draw.ts'
 import type { HitTestOptions } from '../item/HitResult.ts'
 import type { InternalBoundsOptions, TransformOptions } from '../item/Item.ts'
@@ -113,7 +113,7 @@ export class Path extends PathItem {
   declare _namedSegments: Record<string, Segment[]> | null
   declare _length: number | undefined
   declare _area: number | undefined
-  declare _strokeProfile: StrokeProfile | null
+  declare _penProfile: PenProfile | null
 
   /**
    * Creates a new path item and places it at the top of the active layer.
@@ -558,30 +558,24 @@ export class Path extends PathItem {
     this._version = 0
     this._curves = undefined // For hidden class optimization
     this._segmentSelection = 0
-    this._strokeProfile = null
+    this._penProfile = null
   }
 
   _equals(item: this): boolean {
     return (
       this._closed === item._closed &&
       equals(this._segments, item._segments) &&
-      equals(this.strokeProfile, item.strokeProfile)
+      equals(this.penProfile, item.penProfile)
     )
   }
 
   copyContent(source: this) {
-    const profile = source.strokeProfile
+    const profile = source.penProfile
     this.segments = source._segments
     this.closed = source._closed
     // The same segments, so the same indices:
-    if (profile || this._strokeProfile) {
-      this.strokeProfile = profile?.map(stop => ({
-        index: stop._index,
-        width: stop.width,
-        aspect: stop.aspect,
-        angle: stop.angle,
-        smooth: stop.smooth
-      })) ?? null
+    if (profile || this._penProfile) {
+      this.penProfile = profile?.map(stop => stop._getProps()) ?? null
     }
   }
 
@@ -620,8 +614,8 @@ export class Path extends PathItem {
   }
 
   // @override
-  _hasStrokeProfile(): boolean {
-    return !!this._strokeProfile && !!this.style._getPaint().stroke
+  _hasPenProfile(): boolean {
+    return !!this._penProfile && !!this.style._getPaint().stroke
   }
 
   // @override
@@ -656,14 +650,14 @@ export class Path extends PathItem {
 
   set segments(segments: SegmentLike[] | null) {
     const { fullySelected } = this
-    // The new segments keep the stroke profile by the fractions of
+    // The new segments keep the pen profile by the fractions of
     // its offsets along the path:
-    const profile = this._strokeProfile
+    const profile = this._penProfile
     let pathLength = profile && this.length
     const fractions = profile?._stops.map(stop =>
       pathLength ? stop.offset / pathLength : 0
     )
-    this._strokeProfile = null
+    this._penProfile = null
     // Without segments, the path is emptied:
     segments ??= []
     // A boolean at the end describes the path's closed state, as part of
@@ -683,7 +677,7 @@ export class Path extends PathItem {
       this.fullySelected = true
     }
     if (profile && this._segments.length) {
-      this._strokeProfile = profile
+      this._penProfile = profile
       pathLength = this.length
       const stops = profile._stops
       for (let i = 0, l = stops.length; i < l; i++) {
@@ -765,9 +759,11 @@ export class Path extends PathItem {
     const isClosed = !!closed
     if (this._closed !== isClosed) {
       // Opening the path lets go of the stops on its closing curve:
-      if (!isClosed && this._strokeProfile) {
+      if (!isClosed && this._penProfile) {
         const last = this._segments.length - 1
-        this._strokeProfile.filter(stop => stop._index! <= last)
+        this.penProfile = this._penProfile._stops.filter(
+          stop => stop._index <= last
+        )
       }
       this._closed = isClosed
       if (this._curves) {
@@ -876,7 +872,7 @@ export class Path extends PathItem {
       // Adjust segments for the curves before and after the added ones:
       this._adjustCurves(start, end)
     }
-    this._strokeProfile?.insert(index, amount)
+    this._penProfile?.insert(index, amount)
     this._changed(ChangeFlag.GEOMETRY)
     return added
   }
@@ -1199,10 +1195,10 @@ export class Path extends PathItem {
     const segments = this._segments
     const count = segments.length // segment count before removal
     to = min(to, count)
-    if (this._strokeProfile && from < to) {
-      this._strokeProfile.remove(from, to)
+    if (this._penProfile && from < to) {
+      this._penProfile.remove(from, to)
     }
-    // Moving the stroke profile may have created the curves:
+    // Moving the pen profile may have created the curves:
     let curves = this._curves
     const removed = segments.splice(from, to - from)
     const amount = removed.length
@@ -1519,10 +1515,10 @@ export class Path extends PathItem {
     }
     const { curves } = this
     if (index < curves.length) {
-      // Both parts keep their shapes, so the stroke profile moves along
+      // Both parts keep their shapes, so the pen profile moves along
       // by offsets:
       const cut = loc.offset
-      const profile = this._strokeProfile && takeStrokeProfile(this)
+      const profile = this._penProfile && takePenProfile(this)
       // Only divide curves if we're not on an existing segment already.
       if (time >= tMin) {
         // Divide the curve with the index at the given curve-time.
@@ -1553,12 +1549,12 @@ export class Path extends PathItem {
       if (profile && this._segments.length) {
         const { length } = profile
         if (path === this) {
-          setStrokeProfileRuns(this, [{ part: profile, start: cut, length }])
+          setPenProfileRuns(this, [{ part: profile, start: cut, length }])
         } else {
-          setStrokeProfileRuns(this, [
+          setPenProfileRuns(this, [
             { part: profile, start: 0, length: cut }
           ])
-          setStrokeProfileRuns(path, [
+          setPenProfileRuns(path, [
             { part: profile, start: cut, length: length - cut }
           ])
         }
@@ -1642,7 +1638,7 @@ export class Path extends PathItem {
    * path.selected = true;
    */
   join(path: Path | null, tolerance = 0): this {
-    // The joined paths keep their shapes, so their stroke profiles
+    // The joined paths keep their shapes, so their pen profiles
     // move along by offsets, as parts in their order along the path:
     let parts: ProfilePart[] | null = null
     if (path && path !== this) {
@@ -1650,8 +1646,8 @@ export class Path extends PathItem {
       const last1 = this.lastSegment
       let last2 = path.lastSegment
       if (!last2) return this // an empty path?
-      if (this._strokeProfile || path._strokeProfile) {
-        parts = [takeStrokeProfile(this)]
+      if (this._penProfile || path._penProfile) {
+        parts = [takePenProfile(this)]
       }
       if (last1?._point.isClose(last2._point, tolerance)) {
         path.reverse()
@@ -1660,7 +1656,7 @@ export class Path extends PathItem {
       const first2 = path.firstSegment!
       if (last1?._point.isClose(first2._point, tolerance)) {
         if (parts) {
-          parts.push(takeStrokeProfile(path))
+          parts.push(takePenProfile(path))
         }
         last1.handleOut = first2._handleOut
         this._add(segments.slice(1))
@@ -1671,7 +1667,7 @@ export class Path extends PathItem {
         }
         last2 = path.lastSegment!
         if (parts) {
-          parts.push(takeStrokeProfile(path))
+          parts.push(takePenProfile(path))
         }
         if (first1?._point.isClose(last2._point, tolerance)) {
           if (parts) {
@@ -1705,8 +1701,8 @@ export class Path extends PathItem {
       first !== last &&
       first._point.isClose(last._point, tolerance)
     ) {
-      if (!parts && this._strokeProfile) {
-        parts = [takeStrokeProfile(this)]
+      if (!parts && this._penProfile) {
+        parts = [takePenProfile(this)]
       }
       first.handleIn = last._handleIn
       last.remove()
@@ -1723,7 +1719,7 @@ export class Path extends PathItem {
         const gap = this.length - runs[0].length - runs[1].length
         runs.splice(1, 0, { part: null, start: 0, length: max(gap, 0) })
       }
-      setStrokeProfileRuns(this, runs)
+      setPenProfileRuns(this, runs)
     }
     return this
   }
@@ -1783,7 +1779,7 @@ export class Path extends PathItem {
     }
     // Clear curves since it all has changed.
     this._curves = undefined
-    this._strokeProfile?.reverse()
+    this._penProfile?.reverse()
     this._changed(ChangeFlag.GEOMETRY)
     return this
   }
@@ -1792,7 +1788,7 @@ export class Path extends PathItem {
   interpolate(from: Path, to: Path, factor: number) {
     // Blend the profiles before the segments, in case one of the paths is
     // this one:
-    const profile = interpolateStrokeProfiles(from, to, factor)
+    const profile = interpolatePenProfiles(from, to, factor)
     interpolateParts(
       from,
       to,
@@ -1802,7 +1798,7 @@ export class Path extends PathItem {
       start => this.removeSegments(start)
     )
     this.closed = from._closed
-    this.strokeProfile = profile
+    this.penProfile = profile
     this._changed(ChangeFlag.GEOMETRY)
   }
 
@@ -2134,14 +2130,14 @@ export class Path extends PathItem {
     const segments = this._segments
     const closed = this._closed
     const strokeMatrix =
-      options.stroke && this._hasStrokeProfile() && !this.style.strokeScaling
+      options.stroke && this._hasPenProfile() && !this.style.strokeScaling
         ? getStrokeMatrix(this, matrix, options)?.inverted()
         : null
     return options.handle
       ? getSegmentHandleBounds(segments, closed, this, matrix, options)
       : options.stroke
-        ? this._hasStrokeProfile()
-          ? // Stroke profiles cover the outline of their stroke:
+        ? this._hasPenProfile()
+          ? // Pen profiles cover the outline of their stroke:
             this._getStrokeOutline(
               options.internal
                 ? strokeMatrix
@@ -2152,27 +2148,30 @@ export class Path extends PathItem {
   }
 
   /**
-   * {@grouptitle Stroke Profile}
+   * {@grouptitle Pen Profile}
    *
-   * The stroke profile of the path: the stops along it that set the pen
-   * that draws its stroke, an ellipse with a width, as a factor of its
-   * {@link Style#strokeWidth}, an aspect and an angle, see
-   * {@link StrokeProfileStop}. The stops are sorted by their offsets.
+   * The pen profile of the path: the stops along it that set the pen
+   * that draws its stroke, an ellipse with a scale, as a factor of its
+   * {@link Style#strokeWidth}, a ratio and an angle, see
+   * {@link PenStop}. The stops are sorted by their offsets.
    * Between the stops that set a value, it changes along the path,
    * easing into and out of smooth stops and in straight lines from the
-   * others, see {@link StrokeProfileStop#smooth}, and beyond the ends
+   * others, see {@link PenStop#smooth}, and beyond the ends
    * of open paths, it stays as at the first and last of them. Two stops
    * at the same offset make a step. The stops stay between the same
-   * segments when they move. Without a stroke profile, the stroke is
+   * segments when they move. Without a pen profile, the stroke is
    * drawn with a round pen of the stroke width all along.
    *
    * It is a property of the path, not of its style, as it is tied to
    * its segments. It can be set to stops or plain objects describing
-   * them, `{ offset, width, aspect, angle, smooth }`, and JSON stores
+   * them, `{ offset, scale, ratio, angle, smooth }`, and JSON stores
    * them with the indices that tie them to the segments instead of
-   * their offsets, `{ index, width, aspect, angle, smooth }`. Changing
+   * their offsets, `{ index, scale, ratio, angle, smooth }`. Changing
    * the returned array directly isn't tracked, as with
    * {@link #segments}.
+   *
+   * One pen for the whole path is easier to set as {@link #pen}, and the
+   * pens at segments can also be accessed there, as {@link Segment#pen}.
    *
    * The path draws its stroke as the area that the pens sweep, filled
    * with the stroke color, as {@link PathItem#outline()} returns it,
@@ -2192,30 +2191,69 @@ export class Path extends PathItem {
    * path.strokeColor = 'black';
    * path.strokeWidth = 10;
    * // Taper the stroke from half its width to twice its width:
-   * path.strokeProfile = [
-   *     { offset: 0, width: 0.5 },
-   *     { offset: path.length, width: 2 }
+   * path.penProfile = [
+   *     { offset: 0, scale: 0.5 },
+   *     { offset: path.length, scale: 2 }
    * ];
-   * console.log(path.getStrokeProfileAt(80).width); // 1.25
+   * console.log(path.getPenAt(80).scale); // 1.25
    */
-  get strokeProfile(): StrokeProfileStop[] | null {
-    return this._strokeProfile?._stops ?? null
+  get penProfile(): PenStop[] | null {
+    return this._penProfile?._stops ?? null
   }
 
-  set strokeProfile(
-    stops: (StrokeProfileStop | StrokeProfileStopProps)[] | null
-  ) {
-    const profile = stops?.length ? new StrokeProfile(this, stops) : null
-    this._strokeProfile?.release(profile?._stops ?? [])
-    this._strokeProfile = profile
+  set penProfile(stops: PenStopLike[] | null) {
+    const profile = stops?.length ? new PenProfile(this, stops) : null
+    this._penProfile?.release(profile?._stops ?? [])
+    this._penProfile = profile
     this._changed(ChangeFlag.STROKE)
   }
 
   /**
-   * Returns the pen of the {@link #strokeProfile} at the given offset
+   * The pen that draws the whole path, if it stays the same along it: the only
+   * stop of the {@link #penProfile}. It is `null` if there is no pen, or if the
+   * profile has several stops. Setting it replaces the profile, and `null`
+   * removes it.
+   *
+   * @example
+   * var path = Path.circle([80, 50], 30);
+   * path.strokeColor = 'black';
+   * path.strokeWidth = 10;
+   * // Draw the path with a broad nib:
+   * path.pen = { ratio: 0.3, angle: -35 };
+   * // Turn the nib:
+   * path.pen.angle = 20;
+   */
+  get pen(): PenStop | null {
+    const { penProfile } = this
+    return penProfile?.length === 1 ? penProfile[0] : null
+  }
+
+  set pen(pen: PenStopLike | null) {
+    this.penProfile = pen && [pen]
+  }
+
+  // Without this, scripts that add to the stops here would replace them all:
+  /** @internal */
+  get strokeProfile(): LegacyStop[] | null {
+    throw new Error('Unable to read strokeProfile, use penProfile instead.')
+  }
+
+  // JSON of 0.17 has the stops of the pen profile with other names:
+  /** @internal */
+  set strokeProfile(stops: LegacyStop[] | null) {
+    this.penProfile = stops?.map(({ width, aspect, ...stop }) => ({
+      smooth: true,
+      ...stop,
+      scale: width,
+      ratio: aspect
+    })) ?? null
+  }
+
+  /**
+   * Returns the pen of the {@link #penProfile} at the given offset
    * along the path, as a stop that isn't on the path, with all its
-   * values: its width as a factor of the {@link Style#strokeWidth}, its
-   * aspect and its angle, `1`, `1` and `0` where no stop sets them.
+   * values: its scale as a factor of the {@link Style#strokeWidth}, its
+   * ratio and its angle, `1`, `1` and `0` where no stop sets them.
    * Where the profile has a step, it returns the values after it. Adding
    * the stop to the profile keeps the values at the offset, and where
    * they change in straight lines, also around it if the stop isn't
@@ -2227,17 +2265,20 @@ export class Path extends PathItem {
    *
    * @example
    * var path = Path.line([20, 50], [180, 50]);
-   * path.strokeProfile = [
-   *     { offset: 0, width: 0.5 },
-   *     { offset: path.length, width: 2, angle: 90 }
+   * path.penProfile = [
+   *     { offset: 0, scale: 0.5 },
+   *     { offset: path.length, scale: 2, angle: 90 }
    * ];
    * // Add a stop halfway, with the values there:
-   * var stop = path.getStrokeProfileAt(path.length / 2);
-   * console.log(stop.width, stop.aspect, stop.angle); // 1.25 1 90
-   * path.strokeProfile = path.strokeProfile.concat(stop);
+   * var stop = path.getPenAt(path.length / 2);
+   * console.log(stop.scale, stop.ratio, stop.angle); // 1.25 1 90
+   * path.penProfile = path.penProfile.concat(stop);
    */
-  getStrokeProfileAt(offset: number): StrokeProfileStop {
-    return getStrokeProfileAt(this, offset)
+  getPenAt(offset: number | CurveLocation): PenStop {
+    return getPenProfileAt(
+      this,
+      typeof offset === 'number' ? offset : offset.offset
+    )
   }
 
   /**
@@ -2479,14 +2520,14 @@ export class Path extends PathItem {
   static {
     registerClasses({ Path: this })
     Object.assign(this.prototype, {
-      _strokeProfile: null,
+      _penProfile: null,
       _serializeFields: {
         ...PathItem.prototype._serializeFields,
         segments: [],
         closed: false,
-        strokeProfile: null
+        penProfile: null
       },
-      // The offsets of the stroke profile lie on the segments, so set those
+      // The offsets of the pen profile lie on the segments, so set those
       // first:
       _prioritize: ['applyMatrix', 'segments', 'closed']
     })

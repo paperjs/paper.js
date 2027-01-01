@@ -10,8 +10,8 @@
  * All rights reserved.
  */
 
-// The areas that the pens of stroke profiles sweep: the ellipses that change
-// along curves between the stops, see Path#strokeProfile. The sides of the
+// The areas that the pens of a profile sweep: the ellipses that change
+// along curves between the stops, see Path#penProfile. The sides of the
 // stroke lie where the moving pen touches the edge of the area, which we find
 // exactly at each time on the curves, and fit with cubics. Where the pens
 // change abruptly or the sides end, at stops, steps, corners and reversals,
@@ -67,7 +67,7 @@ import type { Contact, Contacts, Pen, Strip } from './pen.ts'
 import { Sweep } from './sweep.ts'
 import type { CurveParts, Part, Stroke } from './sweep.ts'
 
-// The stretch of a stroke profile between two of its stops, by their offsets:
+// The stretch of a pen profile between two of its stops, by their offsets:
 type Span = { start: number; end: number }
 
 // The half-plane ahead of the line through the point, across the normal:
@@ -463,54 +463,52 @@ export class ProfileSweep extends Sweep<PenPart> {
     const { length, parts } = this
     const { closed } = this.path
     const { offsets } = this.#pens
-    for (const offset of offsets) {
+    for (const [i, offset] of offsets.entries()) {
       if (
-        !isStep(offsets, offset) &&
+        offset !== offsets[i - 1] &&
         (closed ? offset < length : offset > 0 && offset < length)
       ) {
         const pen = this.#getPen(offset, 'after')
         const before = this.#getPen(offset, 'before')
-        // About how far the sides jump, by the pen's size. Where values change
-        // in straight lines through the stop, the rates on both sides only
-        // differ by rounding:
-        const size = max(pen.a, pen.b)
-        const jump = (
-          size * (
-            abs(pen.da - before.da) +
-            abs(pen.db - before.db) +
-            size * abs(pen.dAngle - before.dAngle)
+        const hasStep = isStep(offsets, offset)
+        // Where values change in straight lines through the stop, the rates on
+        // both sides only differ by rounding:
+        const rate = hasStep
+          ? max(getRate(before), getRate(pen))
+          : getRate(pen, before)
+        // The part that the stop lies on, and the one before it where the
+        // stop starts it. There is none when trailing curves were shorter
+        // than geometric precision:
+        const j = parts.findIndex(part => part.offset + part.length > offset)
+        const part = parts[j]
+        if (part && rate > GEOMETRIC_EPSILON) {
+          const t2 = this.#getTime(part, offset)
+          const t1 = t2 || 1
+          const previous = t2 ? part : parts.at(j - 1)!
+          const point = getCurvePoint(part.v, t2)
+          const { strips: strips1, sides: sides1 } = this.getContacts(
+            previous, t1, this.#getSpan(offset, 'before')
           )
-        )
-        if (jump > GEOMETRIC_EPSILON) {
-          // The part that the stop lies on, and the one before it where the
-          // stop starts it:
-          let j = 0
-          while (
-            j < parts.length &&
-            parts[j].offset + parts[j].length <= offset
+          const { strips: strips2, sides: sides2 } = this.getContacts(
+            part, t2, this.#getSpan(offset, 'after')
+          )
+          const tangent1 = getCurveTangent(previous.v, t1)
+          const tangent2 = getCurveTangent(part.v, t2)
+          if (!hasStep) {
+            this.#addPen(point, pen, strips1.concat(strips2))
+          } else if (
+            sides1 &&
+            sides2 &&
+            // Corners have a join:
+            isZero(tangent1.cross(tangent2)) &&
+            tangent1.dot(tangent2) > 0
           ) {
-            j++
-          }
-          const part = parts[j]
-          // Skip when trailing curves were shorter than geometric precision:
-          if (!part) {
-            continue
-          }
-          const t = this.#getTime(part, offset)
-          const previous = t
-            ? part
-            : parts[j - 1] ?? parts.at(-1)
-          this.#addPen(
-            getCurvePoint(part.v, t),
-            pen,
-            this.getContacts(
-              previous,
-              t || 1,
-              this.#getSpan(offset, 'before')
-            ).strips.concat(
-              this.getContacts(part, t, this.#getSpan(offset, 'after')).strips
+            // Pens that grow or shrink end their parts before or after the
+            // step. Fill the gaps up to it, as round joins do:
+            this.#addRoundJoin(
+              point, before, pen, sides1, sides2, tangent1, tangent2, []
             )
-          )
+          }
         }
       }
     }
@@ -1037,6 +1035,23 @@ function createPart(
   length: number
 ): PenPart {
   return { v, offset, length, curveLength: getCurveLength(v), slivers: [] }
+}
+
+// Returns about how far the sides move along the path as the pen changes, or
+// how far they jump where it changes at other rates than the one before, by
+// the pen's size:
+function getRate(
+  { a, b, da, db, dAngle }: Pen,
+  before = { da: 0, db: 0, dAngle: 0 }
+): number {
+  const size = max(a, b)
+  return (
+    size * (
+      abs(da - before.da) +
+      abs(db - before.db) +
+      size * abs(dAngle - before.dAngle)
+    )
+  )
 }
 
 // Checks whether two of the pens' offsets lie at the offset, as a step:

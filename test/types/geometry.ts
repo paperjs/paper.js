@@ -29,10 +29,10 @@ const dashed = outline([{ segments: [[0, 0], [10, 0]], closed: false }], {
 })
 // @ts-expect-error: not a dash array
 outline([], { dashArray: 2 })
-// Paths can have the stops of a stroke profile:
+// Paths can have the stops of a pen profile:
 const stops: ProfileStop[] = [
-  { offset: 0, width: 0.5 },
-  { offset: 10, width: 2, aspect: 0.5, angle: 45, smooth: false }
+  { offset: 0, scale: 0.5 },
+  { offset: 10, scale: 2, ratio: 0.5, angle: 45, smooth: false }
 ]
 outline([{ segments: [[0, 0], [10, 0]], closed: false, profile: stops }])
 // @ts-expect-error: not a property of stops

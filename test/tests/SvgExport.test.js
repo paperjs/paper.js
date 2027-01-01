@@ -412,7 +412,7 @@ describe('SvgExport', () => {
     equals(copy.data, {}, 'not in item data')
   })
 
-  test('Items with stroke profiles and effects round-trip (#2505)', () => {
+  test('Items with pen profiles and effects round-trip (#2505)', () => {
     const path = Path.star({
       center: [50, 50],
       points: 5,
@@ -422,9 +422,9 @@ describe('SvgExport', () => {
       strokeWidth: 6,
       name: 'star'
     })
-    path.strokeProfile = [
-      { offset: 0, width: 1 },
-      { offset: 100, width: 2 }
+    path.penProfile = [
+      { offset: 0, scale: 1 },
+      { offset: 100, scale: 2 }
     ]
     const offset = Path.circle({
       center: [150, 50],

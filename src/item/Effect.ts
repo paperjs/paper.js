@@ -31,7 +31,7 @@ type EffectProps = {
   parameters?: Record<string, EffectParameter>
   interactive?: boolean
   // Called on the instance, or on the effect itself where Path applies the
-  // outline effect to its stroke profile without one:
+  // outline effect to its pen profile without one:
   onApply?: (this: EffectInstance | Effect, event: EffectEvent) => Item | void
   onEditParameters?: (this: EffectInstance) => void
 }
@@ -274,7 +274,7 @@ function registerEffects() {
   })
 
   // The outline of the strokes of the paths as filled areas next to their
-  // fills, following their stroke profiles, see PathItem#outline():
+  // fills, following their pen profiles, see PathItem#outline():
   new Effect({
     type: 'outline',
     label: 'Outline Stroke',

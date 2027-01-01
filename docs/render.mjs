@@ -43,7 +43,7 @@ const sidebar = {
     'Curve',
     'ruler',
     'CurveLocation',
-    'StrokeProfileStop'
+    'PenStop'
   ],
   'Symbols': ['SymbolDefinition', 'SymbolItem'],
   'Styling': [

@@ -178,10 +178,10 @@ describe('SvgRenderer', () => {
     check('at first')
     compoundPath.lastChild.translate(0, 20)
     check('moved')
-    compoundPath.firstChild.strokeProfile = [{ offset: 0, width: 2 }]
-    check('with a stroke profile')
+    compoundPath.firstChild.penProfile = [{ offset: 0, scale: 2 }]
+    check('with a pen profile')
     compoundPath.lastChild.translate(0, 20)
-    check('moved with a stroke profile')
+    check('moved with a pen profile')
   })
 
   test('live <svg> matches project.exportSvg() across edits', () => {

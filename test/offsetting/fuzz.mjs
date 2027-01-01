@@ -12,7 +12,7 @@
 
 // Outlines the strokes of random paths, with the features that make offsetting
 // hard: cusps, loops, tight turns, coincident points, zero and reversed
-// handles, and extreme scales. With --profiles, the paths have random stroke
+// handles, and extreme scales. With --profiles, the paths have random pen
 // profiles, with steps, stops at curve joints, and turning pens. Shrinks each
 // failure to a small path that still fails, and prints it as an entry for
 // cases.json.
@@ -126,7 +126,7 @@ function createEntry() {
   }
 }
 
-// A stroke profile with stops anywhere, at curve joints and at the ends, some
+// A pen profile with stops anywhere, at curve joints and at the ends, some
 // of them steps, and with pens that are flat and turn:
 function createProfile(entry) {
   const path = createPath(paper, entry, entry.style)
@@ -143,9 +143,9 @@ function createProfile(entry) {
         : kind < 0.4
           ? pick(offsets)
           : round(random() * length)
-    const stop = { offset, width: round(pick([0.05, 0.3, 1, 2.5]) * random()) }
+    const stop = { offset, scale: round(pick([0.05, 0.3, 1, 2.5]) * random()) }
     if (random() < 0.5) {
-      stop.aspect = round(0.05 + random() * 1.5)
+      stop.ratio = round(0.05 + random() * 1.5)
     }
     if (random() < 0.5) {
       stop.angle = round((random() - 0.5) * 720)
@@ -160,7 +160,7 @@ function createProfile(entry) {
 
 function checkEntry(entry) {
   const path = createPath(paper, entry, entry.style)
-  return path.strokeProfile
+  return path.penProfile
     ? checkProfileOutline(paper, path)
     : checkOutline(paper, path)
 }
@@ -204,12 +204,12 @@ async function shrink(entry) {
     if (entry.closed) {
       candidates.push({ ...entry, closed: false })
     }
-    const { strokeProfile } = entry
-    if (strokeProfile?.length > 1) {
-      for (let i = 0; i < strokeProfile.length; i++) {
+    const { penProfile } = entry
+    if (penProfile?.length > 1) {
+      for (let i = 0; i < penProfile.length; i++) {
         candidates.push({
           ...entry,
-          strokeProfile: strokeProfile.filter((_, j) => j !== i)
+          penProfile: penProfile.filter((_, j) => j !== i)
         })
       }
     }
@@ -238,7 +238,7 @@ if (isMainThread) {
   for (let i = 0; i < count; i++) {
     const entry = createEntry()
     if (hasProfiles) {
-      entry.strokeProfile = createProfile(entry)
+      entry.penProfile = createProfile(entry)
     }
     if ((await check(entry)).length) {
       const small = await shrink(entry)
@@ -254,7 +254,7 @@ if (isMainThread) {
         segments: path.segments,
         closed: path.closed,
         ...style,
-        ...(path.strokeProfile && { strokeProfile: path.strokeProfile })
+        ...(path.penProfile && { penProfile: path.penProfile })
       })
     )
   }

@@ -157,6 +157,26 @@ project.definitions.swatches
 `symbolDefinitions` and `patternDefinitions` still work, but log a deprecation
 warning once.
 
+## Pen profiles
+
+Stroke profiles are now called pen profiles, and the pens have a `scale` and a
+`ratio`:
+
+| 0.17                                 | 1.0                |
+| ------------------------------------ | ------------------ |
+| `Path#strokeProfile`                 | `penProfile`       |
+| `Path#getStrokeProfileAt(offset)`    | `getPenAt(offset)` |
+| `StrokeProfileStop`                  | `PenStop`          |
+| `StrokeProfileStop#width`, `#aspect` | `scale`, `ratio`   |
+
+The pen only eases where the path has no corner now, and changes in straight
+lines at corners and at the ends of open paths. Set `smooth: true` on a stop for
+the easing of 0.17.
+
+Reading `path.strokeProfile` throws an error that names `penProfile`. JSON of
+0.17 still loads, and looks the same. `Path#pen` is one pen for the whole path,
+and `Segment#pen` the stop at a segment.
+
 ## PaperScript
 
 PaperScript is its own entry. `dist/paper-full.js` still includes it.

@@ -54,10 +54,10 @@ import {
   readSvgPath,
   registerClasses,
   reorientPaths,
-  setStrokeProfileRuns,
+  setPenProfileRuns,
   splitBoolean,
   strokeKeys,
-  takeStrokeProfile,
+  takePenProfile,
   traceBoolean,
   tracePaths,
   writeSvgPath,
@@ -296,13 +296,13 @@ export abstract class PathItem extends Item {
     }
   }
 
-  // Checks whether the path item draws its stroke as the outline of the stroke
+  // Checks whether the path item draws its stroke as the outline of the pen
   // profiles of its paths:
-  abstract _hasStrokeProfile(): boolean
+  abstract _hasPenProfile(): boolean
 
   // Returns the outline of the path item's stroke in its own coordinates, with
   // its dashes, outlined in the coordinates of `matrix` when given (see
-  // Style#strokeScaling). With a stroke profile, the stroke is drawn, bound
+  // Style#strokeScaling). With a pen profile, the stroke is drawn, bound
   // and hit-tested with it:
   _getStrokeOutline(matrix?: Matrix | null): PathItem {
     const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null
@@ -321,19 +321,19 @@ export abstract class PathItem extends Item {
     return cached.outline
   }
 
-  // Path items with a stroke profile draw their stroke as its outline, filled
+  // Path items with a pen profile draw their stroke as its outline, filled
   // with the stroke color, after their effects. Compound paths draw the
   // strokes of their children as one:
   _hasEffects(): boolean {
     return (
       super._hasEffects() ||
-      this._hasStrokeProfile() && !(this._parent instanceof CompoundPath)
+      this._hasPenProfile() && !(this._parent instanceof CompoundPath)
     )
   }
 
   _applyEffects(art: Item, matrix?: Matrix | null): Item | null {
     let output = super._applyEffects(art, matrix)
-    if (this._hasStrokeProfile()) {
+    if (this._hasPenProfile()) {
       if (output) {
         const effect = getFeature('effects').Effect.get('outline')
         output = (
@@ -902,8 +902,8 @@ export abstract class PathItem extends Item {
    * Interpolates between the two specified path items and uses the result
    * as the geometry for this path item. The number of children and
    * segments in the two paths involved in the operation should be the same.
-   * The stroke profiles of the paths are blended too, see
-   * {@link Path#strokeProfile}.
+   * The pen profiles of the paths are blended too, see
+   * {@link Path#penProfile}.
    *
    * @param from the path item defining the geometry when `factor`
    *     is `0`
@@ -1732,11 +1732,11 @@ export abstract class PathItem extends Item {
       this.children = paths
       return this
     } else if (length === 1 && this instanceof Path) {
-      // With the stroke profile as traced, by its offsets:
-      const { entries } = takeStrokeProfile(paths[0])
+      // With the pen profile as traced, by its offsets:
+      const { entries } = takePenProfile(paths[0])
       this.closed = true
       this.segments = paths[0].removeSegments()
-      this.strokeProfile = entries
+      this.penProfile = entries
       return this
     } else {
       // Create a new compound-path, see if we can reduce it, and replace
@@ -1826,7 +1826,7 @@ export abstract class PathItem extends Item {
    * Dashed strokes are outlined as their dashes, each with the stroke's
    * caps, as the canvas draws them, see {@link #dash(options)}.
    *
-   * Paths with a {@link Path#strokeProfile} are outlined as the area
+   * Paths with a {@link Path#penProfile} are outlined as the area
    * that its pens sweep. Their round joins and caps are the pens
    * themselves, and their other joins and caps connect the points where
    * the pens touch the sides of the stroke. Steps in the profile end
@@ -1875,7 +1875,7 @@ export abstract class PathItem extends Item {
    * without its dash pattern. The pattern starts over on each path of a
    * compound path, a dash that runs through the start of a closed path is
    * one dash, as the canvas joins it there, and the dashes keep the parts
-   * of the paths' stroke profiles. As with
+   * of the paths' pen profiles. As with
    * the boolean operations, the path item's matrix is applied first.
    *
    * @option [options.dashArray=this.dashArray] {Number[]} the lengths of
@@ -2005,7 +2005,7 @@ export function interpolateParts<
 
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep
-// the parts of the stroke profiles of their paths:
+// the parts of the pen profiles of their paths:
 function getDashes(
   paths: Path[],
   dashArray: readonly number[],
@@ -2017,11 +2017,11 @@ function getDashes(
       getPathValues(path), dashArray, dashOffset, dashAlignment
     )
     if (!dashes) return path
-    const profile = path._strokeProfile && takeStrokeProfile(path)
+    const profile = path._penProfile && takePenProfile(path)
     return dashes.map(({ path: { segments }, from, to }) => {
       const dash = new Path({ segments, insert: false })
       if (profile) {
-        setStrokeProfileRuns(dash, [
+        setPenProfileRuns(dash, [
           { part: profile, start: from, length: to - from }
         ])
       }

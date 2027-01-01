@@ -512,14 +512,14 @@ describe('Symbol & Placed Symbol', () => {
     new Path({
       segments: [[0, 0], [80, 0]],
       strokeColor: 'black',
-      strokeProfile: [
-        { offset: 0, width: 0.5 },
-        { offset: 80, width: 2 }
+      penProfile: [
+        { offset: 0, scale: 0.5 },
+        { offset: 80, scale: 2 }
       ],
       ...props
     })
 
-  test('SymbolItem draws stroke profiles in its style', () => {
+  test('SymbolItem draws pen profiles in its style', () => {
     checkPlacements(
       () => createProfiled(),
       [{ strokeWidth: 4 }, { strokeWidth: 16 }]
@@ -540,14 +540,14 @@ describe('Symbol & Placed Symbol', () => {
       ...props
     })
 
-  test('SymbolItem aligns stroke profiles by its fill rule', () => {
+  test('SymbolItem aligns pen profiles by its fill rule', () => {
     checkPlacements(
       () => createPentagram(),
       [{ fillRule: 'nonzero' }, { fillRule: 'evenodd' }]
     )
   })
 
-  test('Changes of the fill rule align stroke profiles again', () => {
+  test('Changes of the fill rule align pen profiles again', () => {
     const path = createPentagram({ fillRule: 'nonzero' })
     const rasterize = item => item.rasterize({ resolution: 72, insert: false })
     rasterize(path)
@@ -558,7 +558,7 @@ describe('Symbol & Placed Symbol', () => {
     )
   })
 
-  test('SymbolItem draws nested symbols with stroke profiles in its style', () => {
+  test('SymbolItem draws nested symbols with pen profiles in its style', () => {
     const inner = new SymbolDefinition(createProfiled())
     const outer = new SymbolDefinition(new Group(inner.place()))
     const isHit = (strokeWidth, y) => {
@@ -573,11 +573,11 @@ describe('Symbol & Placed Symbol', () => {
     }
     equals([isHit(4, 15), isHit(40, 15), isHit(4, 15)], [false, true, false])
     // Changes of the content clear what is kept for all placements:
-    inner.item.strokeProfile = null
+    inner.item.penProfile = null
     equals(isHit(40, 19), true)
   })
 
-  test('SymbolItem hits stroke profiles in its style', () => {
+  test('SymbolItem hits pen profiles in its style', () => {
     const definition = new SymbolDefinition(createProfiled())
     const thin = definition.place([50, 50])
     thin.strokeWidth = 4

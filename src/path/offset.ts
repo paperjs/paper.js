@@ -25,13 +25,13 @@ import {
   getPathValues,
   getRegion,
   getStrokeAlignment,
-  getStrokeProfileEntries,
+  getPenProfileEntries,
   placeResult,
   transformItem
 } from '../internal.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Item } from '../item/Item.ts'
-import type { StrokeProfileStop } from './StrokeProfileStop.ts'
+import type { PenStop } from './PenStop.ts'
 import type { PathItem } from './PathItem.ts'
 import type { OffsetOptions } from '../offset/offset.ts'
 import type { OutlineOptions } from '../offset/outline.ts'
@@ -41,8 +41,8 @@ export type PathOffsetOptions = OffsetOptions & { insert?: boolean }
 
 export type PathOutlineOptions = OutlineOptions & { insert?: boolean }
 
-// A stop of a stroke profile taken off its path, see takeProfileStops():
-type ProfileStop = { stop: StrokeProfileStop; point: Point; normal: Point }
+// A stop of a pen profile taken off its path, see takeProfileStops():
+type ProfileStop = { stop: PenStop; point: Point; normal: Point }
 
 const { abs } = Math
 
@@ -54,7 +54,7 @@ export function offsetPathItem(
   const { offset, offsetPath } = getFeature('offset')
   const path = getAppliedCopy(item)
   const paths = path._getPaths()
-  // The offset lies at the distance all along, whatever the stroke profiles
+  // The offset lies at the distance all along, whatever the pen profiles
   // of the paths, and takes over their stops:
   const stops = distance ? takeProfileStops(paths) : []
   let result: PathItem
@@ -114,7 +114,7 @@ export function outlinePathItem(
 }
 
 // Returns the path with its stroke outlined next to its fill in its paint
-// order, as filled areas following its stroke profile, see the outline effect,
+// order, as filled areas following its pen profile, see the outline effect,
 // Item#expand() and PathItem#_applyEffects():
 export function expandStroke(
   path: PathItem,
@@ -190,7 +190,7 @@ function outlinePaths(
   const region = getFeature('offset').outline(
     item._getPaths().map(path => ({
       ...getPathValues(path),
-      profile: path._strokeProfile ? getStrokeProfileEntries(path) : undefined
+      profile: path._penProfile ? getPenProfileEntries(path) : undefined
     })),
     isAligned ? { ...options, width: options.width! * 2 } : options
   )
@@ -206,22 +206,22 @@ function outlinePaths(
   return result.reduce()
 }
 
-// Takes the stroke profiles off the paths, as their stops with the points
+// Takes the pen profiles off the paths, as their stops with the points
 // and normals of the paths there:
 function takeProfileStops(paths: Path[]): ProfileStop[] {
   const stops: ProfileStop[] = []
   for (const path of paths) {
-    for (const stop of path.strokeProfile ?? []) {
+    for (const stop of path.penProfile ?? []) {
       // The stops lie on the path:
       const { point, normal } = path.getLocationAt(stop.offset)!
       stops.push({ stop: stop.clone(), point, normal: normal! })
     }
-    path.strokeProfile = null
+    path.penProfile = null
   }
   return stops
 }
 
-// Sets the stroke profiles of the paths of an offset at the distance, from
+// Sets the pen profiles of the paths of an offset at the distance, from
 // the stops of the paths that were offset: each along its normal, on either
 // side, as closed paths are offset to the side that they are oriented to,
 // at the nearest point of the offset. That is also where the stops of
@@ -231,7 +231,7 @@ function setOffsetProfiles(
   stops: ProfileStop[],
   distance: number
 ) {
-  const profiles: Record<number, StrokeProfileStop[]> = {}
+  const profiles: Record<number, PenStop[]> = {}
   for (const { stop, point, normal } of stops) {
     const vector = normal.multiply(distance)
     const nearest1 = result.getNearestLocation(point.add(vector))
@@ -247,7 +247,7 @@ function setOffsetProfiles(
     }
   }
   for (const path of result._getPaths()) {
-    path.strokeProfile = profiles[path.id] ?? null
+    path.penProfile = profiles[path.id] ?? null
   }
 }
 
