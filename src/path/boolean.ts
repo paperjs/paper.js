@@ -28,13 +28,15 @@ import {
   getFeature,
   getPathArea,
   getPathValues,
+  getPenPart,
+  getProfileEntries,
   getRegion,
-  getStrokeProfilePart,
-  setStrokeProfileRuns,
+  setPenEntries,
+  setTracedPens,
   shouldInsert,
   transformItem
 } from '../internal.ts'
-import type { Operator } from '../boolean/graph.ts'
+import type { Operator, Source } from '../boolean/graph.ts'
 import type { PathItem } from './PathItem.ts'
 import type { ProfilePart } from '../values/profile.ts'
 import type { FillRule, RegionValues } from '../values/region.ts'
@@ -103,60 +105,20 @@ export function closePaths<T extends PathItem>(item: T): T {
 }
 
 // Traces the outlines of the areas that the operator includes, see
-// traceGraph(), and returns them as paths. Where any of the operands' paths
-// has a stroke profile, each traced path takes the parts of the profiles of
-// the paths that it runs along.
+// traceGraph(), and returns them as paths, with the pens of the paths that they
+// run along.
 export function tracePaths(operands: PathItem[], operator: Operator): Path[] {
-  const sources = operands.map(operand => operand._getPaths())
-  const hasProfiles = sources.some(paths =>
-    paths.some(path => path._strokeProfile)
-  )
-  // The profile of each path and the offsets of its curves, once needed:
-  const profiles: Record<number, { part: ProfilePart; offsets: number[] }> = {}
-  const getProfile = (path: Path) => {
-    let offset = 0
-    return (profiles[path.id] ??= {
-      part: getStrokeProfilePart(path),
-      offsets: path.curves.map(curve => {
-        const start = offset
-        offset += curve.length
-        return start
-      })
-    })
-  }
-
   const { traceGraph } = getFeature('boolean')
-  const paths: Path[] = []
-  for (const traced of traceGraph(operands.map(getRegion), operator)) {
-    const path = new Path({
-      segments: traced.segments,
-      closed: true,
-      insert: false
+  const traced = traceGraph(operands.map(getRegion), operator).map(
+    ({ segments, sources }) => ({
+      path: new Path({ segments, closed: true, insert: false }),
+      sources
     })
-    if (hasProfiles) {
-      setStrokeProfileRuns(
-        path,
-        traced.sources.map(({ operand, path, curve, time1, time2 }) => {
-          const source = sources[operand][path]
-          const { part, offsets } = getProfile(source)
-          const reversed = time1 > time2
-          const from = reversed ? time2 : time1
-          const { curves } = source
-          return {
-            part,
-            start: offsets[curve] + curves[curve].getPartLength(0, from),
-            length: curves[curve].getPartLength(from, reversed ? time1 : time2),
-            reversed
-          }
-        })
-      )
-    }
-    // Only add paths that cover an area to the result.
-    if (path.area !== 0) {
-      paths.push(path)
-    }
-  }
-  return paths
+  )
+  const paths = operands.map(operand => operand._getPaths())
+  setTracedPens(traced, ({ operand, path }) => paths[operand][path])
+  // Only add paths that cover an area to the result.
+  return traced.map(({ path }) => path).filter(path => path.area !== 0)
 }
 
 export function createResult(
@@ -259,8 +221,8 @@ function combinePaths(
   const combination = isUnite ? 'unite' : 'intersect'
   return list.length < 2
     ? (list[0] ?? null)
-    : list.some(item => item._getPaths().some(path => path._strokeProfile))
-      ? // The runs of stroke profiles need the items of each step:
+    : list.some(item => item.hasPen())
+      ? // Pens need the items of each step:
         combineBalanced(
           list.map(path =>
             target._getMatrixFrom(path)
@@ -315,15 +277,14 @@ export function splitBoolean(
         paths.push(source)
       } else {
         const path = new Path({ segments: piece.segments, insert: false })
-        // The pieces keep the parts of the profiles of their paths:
-        if (source._strokeProfile) {
-          setStrokeProfileRuns(path, [
-            {
-              part: (parts[piece.source] ??= getStrokeProfilePart(source)),
-              start: piece.offset,
-              length: path.length
-            }
-          ])
+        // The pieces keep the pens of their paths:
+        if (source.hasPen()) {
+          const part = (parts[piece.source] ??= getPenPart(source))
+          const { offset } = piece
+          setPenEntries(
+            path,
+            getProfileEntries(part, offset, offset + path.length)
+          )
         }
         paths.push(path)
       }
@@ -371,6 +332,7 @@ export function reorientPaths(
     // The paths of the result at the index of the first path that their
     // outline runs along, to keep their order:
     const results: Path[][] = paths.map(() => [])
+    const traced: { path: Path; sources: Source[] }[] = []
     for (const { segments, sources } of outlines) {
       const indices = [...new Set(sources.map(source => source.path))]
       const index = min(...indices)
@@ -383,9 +345,13 @@ export function reorientPaths(
         }
       } else {
         path = new Path({ segments, closed: true, insert: false })
-        path.clockwise = path.clockwise === clockwise
+        traced.push({ path, sources })
       }
       results[index].push(path)
+    }
+    setTracedPens(traced, source => paths[source.path])
+    for (const { path } of traced) {
+      path.clockwise = path.clockwise === clockwise
     }
     return results.flat()
   } else {

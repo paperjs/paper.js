@@ -789,14 +789,11 @@ describe('Hosted', () => {
     })
   })
 
-  test('Paths load their stroke profiles', () => {
+  test('Paths load their pens', () => {
     const res = createHostedProject()
-    res.host.document.getItem({ name: 'circle' }).strokeProfile = [
-      { offset: 0, width: 2 }
-    ]
+    res.host.document.getItem({ name: 'circle' }).pen = { scale: 2 }
     const { circle } = res.project.layers[0].children
-    equals(circle.strokeProfile.length, 1)
-    equals(circle.strokeProfile[0].width, 2)
+    equals([circle.hasPen(), circle.pen.scale], [true, 2])
   })
 
   test('Items load their effects', () => {
@@ -934,16 +931,10 @@ describe('Hosted', () => {
     created.key = createdNode.id
     const nodes = [res.host.document.getItem({ name: 'circle' }), createdNode]
     for (const path of [circle, created]) {
-      path.strokeProfile = [
-        { offset: 10, width: 1 },
-        { offset: 30, width: 2 }
-      ]
-      equals(
-        path.strokeProfile.map(stop => stop.offset),
-        [10, 30]
-      )
+      path.pen = { scale: 2 }
+      equals(path.hasPen(), true)
     }
-    // The host changes them, and its JSON has no stroke profiles:
+    // The host changes them, and its JSON has no pens:
     for (const node of nodes) {
       node.opacity = 0.5
     }
@@ -953,7 +944,7 @@ describe('Hosted', () => {
     project.invalidate(columns)
     for (const path of [circle, created]) {
       equals(path.opacity, 0.5, 'reloaded')
-      equals(path.strokeProfile, null, 'without the stroke profile')
+      equals(path.hasPen(), false, 'without the pen')
     }
   })
 

@@ -274,6 +274,35 @@ let cap: StrokeCap = path.strokeCap
   and curves return, as `SelectablePoint` and `SelectableRectangle`, not on
   every `Point` and `Rectangle`.
 
+## Stroke profiles
+
+Stroke profiles are the pens of a path's segments, instead of stops at offsets
+along it. A pen's `scale` was the `width` of a stop, and its `ratio` the
+`aspect`:
+
+```js
+// 0.17
+path.strokeProfile = [
+    { offset: 0, width: 0.5 },
+    { offset: path.length, width: 2, aspect: 0.3, angle: 45 }
+]
+
+// 1.0
+path.firstSegment.pen = { scale: 0.5 }
+path.lastSegment.pen = { scale: 2, ratio: 0.3, angle: 45 }
+```
+
+- One pen for the whole path is `path.pen = { ratio: 0.3, angle: 45 }`.
+- For a pen where the path has no segment, divide it there first with
+  `path.divideAt(offset)`, which returns the new segment, or `null` if the path
+  already has one there.
+- Two stops at the same offset are the two sides of a segment, `penIn` and
+  `penOut`.
+- `smooth` was `true` by default. Pens now ease where the path runs through the
+  segment without a corner, and change in straight lines elsewhere.
+- JSON of 0.17 loads with its stops as pens, and gets segments where it needs
+  them.
+
 ## Changed behavior
 
 **Mouse and tool events**
@@ -435,6 +464,8 @@ Text styles take their names from CSS where it has them:
 | `Curve#getParameterAt()`, `getParameterOf()`          | `getTimeAt()`, `getTimeOf()`                           |
 | the `isTime` arguments, as in `curve.divide(t, true)` | the `…AtTime()` methods, as in `curve.divideAtTime(t)` |
 | `Path#split(index, time)`                             | `splitAt(location)`                                    |
+| `Path#strokeProfile`, `StrokeProfileStop`             | `Segment#pen`, `Pen`, see below                        |
+| `Path#getStrokeProfileAt(offset)`                     | `getPenAt(offset)`                                     |
 | `Event#timeStamp`                                     | `time`                                                 |
 | `View#draw()`                                         | `update()`                                             |
 | `View#scrollBy(delta)`                                | `translate()` with the negated delta                   |

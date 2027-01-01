@@ -48,8 +48,8 @@ const { abs } = Math
 
 /**
  * A stop of the stroke profile of a path: the pen that draws its stroke at an
- * offset along it, an ellipse with a width, an aspect and an angle, as with
- * {@link Path#strokeProfile}.
+ * offset along it, an ellipse with a scale, a ratio and an angle, as the
+ * {@link Segment#pen} of segments.
  */
 export type ProfileStop = ProfileEntry
 

@@ -14,12 +14,15 @@ import {
   Base,
   ChangeFlag,
   CurveLocation,
+  Pen,
   SegmentPoint,
   SegmentSelection,
   addNamed,
   checkName,
   clone,
   equals,
+  getPlainPen,
+  getSharedPenValue,
   getSmoothHandles,
   registerClasses,
   removeNamed,
@@ -29,7 +32,9 @@ import type { PointLike, SelectablePoint } from '../basic/Point.ts'
 import type { Matrix } from '../basic/Matrix.ts'
 import type { Curve } from './Curve.ts'
 import type { Path } from './Path.ts'
+import type { PenOwner, PenProps, PenSide } from './Pen.ts'
 import type { JsonDictionary, JsonOptions } from '../core/serialization.ts'
+import type { PenOption, PlainPen } from '../values/profile.ts'
 
 /**
  * The properties that a segment can be created from, as an object.
@@ -38,6 +43,9 @@ export type SegmentProps = {
   point: PointLike
   handleIn?: PointLike | null
   handleOut?: PointLike | null
+  pen?: PenProps | null
+  penIn?: PenProps | null
+  penOut?: PenProps | null
   selection?: number
   name?: string
   data?: object
@@ -65,7 +73,7 @@ export type SegmentLike =
  * {@link Segment#handleOut}), describing the tangents of the two {@link Curve}
  * objects that are connected by this segment.
  */
-export class Segment extends Base {
+export class Segment extends Base implements PenOwner {
   // Created by the constructor, as SegmentPoint sets them on their owner:
   /** @internal */
   _point!: SegmentPoint
@@ -80,6 +88,9 @@ export class Segment extends Base {
   declare _selection: number
   declare _name: string | null
   declare _data: object
+  // The pens on both sides, where they are set:
+  declare _penIn: PlainPen | null
+  declare _penOut: PlainPen | null
 
   /**
    * Creates a new Segment object.
@@ -152,8 +163,8 @@ export class Segment extends Base {
           }
     const { point, handleIn, handleOut, selection, name } = props
     // Copy the data of segments without creating it, as #clone() does:
-    const data =
-      props instanceof Segment ? props._data && clone(props._data) : props.data
+    const isSegment = props instanceof Segment
+    const data = isSegment ? props._data && clone(props._data) : props.data
     // It doesn't matter if all of these arguments exist.
     // SegmentPoint() creates points with (0, 0) otherwise.
     new SegmentPoint(point, this, '_point')
@@ -162,7 +173,16 @@ export class Segment extends Base {
     if (selection) {
       this.selection = selection
     }
-    // Only store name and data when set, so other segments don't pay:
+    // Only store pens, name and data when set, so other segments don't pay:
+    if (isSegment) {
+      if (props.hasPen()) {
+        this._penIn = props._penIn
+        this._penOut = props._penOut
+      }
+    } else if (props.pen || props.penIn || props.penOut) {
+      this._penIn = getPlainPen(props.penIn ?? props.pen)
+      this._penOut = getPlainPen(props.penOut ?? props.pen)
+    }
     if (name) {
       this.name = name
     }
@@ -177,14 +197,15 @@ export class Segment extends Base {
     const name = this._name
     const data = this._data
     const hasData = data && !equals(data, {})
-    if (name || hasData) {
-      // Use the object notation, which can also hold name and data:
+    if (name || hasData || this.hasPen()) {
+      // Use the object notation, which can also hold pens, name and data:
       const props = serialize(
         {
           point,
           handleIn: this._handleIn,
           handleOut: this._handleOut,
-          selection
+          selection,
+          ...getPenProps(this)
         },
         options,
         true,
@@ -336,6 +357,94 @@ export class Segment extends Base {
 
   set handleOut(point: PointLike) {
     this._handleOut.set(point)
+  }
+
+  /**
+   * The pen that draws the stroke of the path at the segment. It changes along
+   * the path to the next segment that sets a pen, see {@link Pen}.
+   *
+   * It stands for both {@link #penIn} and {@link #penOut}: its values are
+   * `undefined` where these differ, and setting them sets both. Set it to
+   * `null` to remove it. Where the path has no segment for a pen, add one with
+   * {@link Path#divideAt(location)}.
+   *
+   * @example {@paperscript}
+   * var path = new Path([20, 70], [80, 30], [140, 70]);
+   * path.strokeColor = 'black';
+   * path.strokeWidth = 10;
+   *
+   * // A nib that turns:
+   * path.firstSegment.pen = { ratio: 0.2, angle: -35 };
+   * path.lastSegment.pen.angle = 90;
+   */
+  get pen(): Pen {
+    return new Pen(null, this)
+  }
+
+  set pen(pen: PenProps | null) {
+    const plain = getPlainPen(pen)
+    this._setPens(plain, plain)
+  }
+
+  /**
+   * The pen that arrives at the segment. Where it differs from
+   * {@link #penOut}, the stroke changes at the segment at once.
+   *
+   * @example
+   * segment.penIn.scale = 2;
+   * segment.penOut.scale = 0.5;
+   */
+  get penIn(): Pen {
+    return new Pen(null, this, 'in')
+  }
+
+  set penIn(pen: PenProps | null) {
+    this._setPens(getPlainPen(pen), this._penOut)
+  }
+
+  /**
+   * The pen that leaves the segment, see {@link #penIn}.
+   */
+  get penOut(): Pen {
+    return new Pen(null, this, 'out')
+  }
+
+  set penOut(pen: PenProps | null) {
+    this._setPens(this._penIn, getPlainPen(pen))
+  }
+
+  /**
+   * Checks if the segment sets any values of a {@link #pen}.
+   *
+   * @return {@true if the segment has a pen set}
+   */
+  hasPen(): boolean {
+    return !!(this._penIn || this._penOut)
+  }
+
+  _setPens(penIn: PlainPen | null, penOut: PlainPen | null) {
+    this._penIn = penIn
+    this._penOut = penOut
+    const path = this._path
+    if (path) {
+      path._hasPens = undefined
+      path._changed(ChangeFlag.STROKE)
+    }
+  }
+
+  _getPenValue(key: PenOption, side: PenSide) {
+    const { _penIn: penIn, _penOut: penOut } = this
+    return getSharedPenValue(
+      [side === 'out' ? penOut : penIn, side === 'in' ? penIn : penOut], key
+    )
+  }
+
+  _setPenValue(key: PenOption, value: unknown, side: PenSide) {
+    const { _penIn: penIn, _penOut: penOut } = this
+    this._setPens(
+      side === 'out' ? penIn : getPlainPen({ ...penIn, [key]: value }),
+      side === 'in' ? penOut : getPlainPen({ ...penOut, [key]: value })
+    )
   }
 
   /**
@@ -596,7 +705,8 @@ export class Segment extends Base {
 
   /**
    * Reverses the {@link #handleIn} and {@link #handleOut} vectors of this
-   * segment, modifying the actual segment without creating a copy.
+   * segment, and its {@link #penIn} and {@link #penOut}, modifying the actual
+   * segment without creating a copy.
    *
    * @return this segment itself, so calls can be chained
    * @chainable
@@ -607,6 +717,9 @@ export class Segment extends Base {
     const tmp = handleIn.clone()
     handleIn.set(handleOut)
     handleOut.set(tmp)
+    if (this.hasPen()) {
+      this._setPens(this._penOut, this._penIn)
+    }
     return this
   }
 
@@ -617,7 +730,9 @@ export class Segment extends Base {
    * @return the reversed segment
    */
   reversed(): Segment {
-    return new Segment(this._point, this._handleOut, this._handleIn)
+    const segment = new Segment(this._point, this._handleOut, this._handleIn)
+    segment._setPens(this._penOut, this._penIn)
+    return segment
   }
 
   /**
@@ -629,12 +744,15 @@ export class Segment extends Base {
   }
 
   /**
-   * Returns a copy of the segment, with its name and data.
+   * Returns a copy of the segment, with its pens, name and data.
    *
    * @return a copy of the segment
    */
   clone(): Segment {
     const segment = new Segment(this._point, this._handleIn, this._handleOut)
+    if (this.hasPen()) {
+      segment._setPens(this._penIn, this._penOut)
+    }
     const name = this._name
     const data = this._data
     if (name) {
@@ -653,7 +771,9 @@ export class Segment extends Base {
         this.className === segment.className &&
         this._point.equals(segment._point) &&
         this._handleIn.equals(segment._handleIn) &&
-        this._handleOut.equals(segment._handleOut)
+        this._handleOut.equals(segment._handleOut) &&
+        equals(this._penIn, segment._penIn) &&
+        equals(this._penOut, segment._penOut)
       ) ||
       false
     )
@@ -773,5 +893,20 @@ export class Segment extends Base {
     registerClasses({ Segment: this })
     this.prototype._selection = 0
     this.prototype._name = null
+    this.prototype._penIn = null
+    this.prototype._penOut = null
   }
+}
+
+// Returns the pens of the segment as the properties to create it from, as one
+// if both sides have the same:
+export function getPenProps(segment: Segment): {
+  pen?: PlainPen
+  penIn?: PlainPen
+  penOut?: PlainPen
+} {
+  const { _penIn: penIn, _penOut: penOut } = segment
+  return equals(penIn, penOut)
+    ? { ...(penIn && { pen: penIn }) }
+    : { ...(penIn && { penIn }), ...(penOut && { penOut }) }
 }

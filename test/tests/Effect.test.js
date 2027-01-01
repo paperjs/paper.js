@@ -593,14 +593,13 @@ describe('Effect', () => {
 
   test('Group effects update when zooming non-scaling stroke profiles', () => {
     const path = new Path({
-      segments: [[0, 0], [200, 0]],
+      segments: [
+        { point: [0, 0], pen: { scale: 0.5 } },
+        { point: [200, 0], pen: { scale: 2 } }
+      ],
       strokeColor: 'black',
       strokeWidth: 10,
-      strokeScaling: false,
-      strokeProfile: [
-        { offset: 0, width: 0.5, smooth: false },
-        { offset: 200, width: 2, smooth: false }
-      ]
+      strokeScaling: false
     })
     const group = new Group([path])
     group.addEffect({ type: 'outline' })
@@ -630,13 +629,12 @@ describe('Effect', () => {
     })
     onTestFinished(() => Effect.remove(effect))
     const path = new Path({
-      segments: [[0, 0], [200, 0]],
+      segments: [
+        { point: [0, 0], pen: { scale: 0.5 } },
+        { point: [200, 0], pen: { scale: 2 } }
+      ],
       strokeColor: 'black',
-      strokeWidth: 10,
-      strokeProfile: [
-        { offset: 0, width: 0.5, smooth: false },
-        { offset: 200, width: 2, smooth: false }
-      ]
+      strokeWidth: 10
     })
     path.addEffect({ type })
     equals(
@@ -661,7 +659,7 @@ describe('Effect', () => {
       strokeColor: 'black',
       strokeWidth: 8,
       strokeScaling: false,
-      strokeProfile: [{ offset: 0, width: 1 }],
+      pen: { scale: 1 },
       applyMatrix: false
     }).translate([100, 0])
     const moved = Path.rectangle({

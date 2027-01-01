@@ -38,6 +38,7 @@ import {
   getCurveTimeOf,
   getCurveTimesWithTangent,
   getNearestCurveTime,
+  getPlainPen,
   getSegmentBounds,
   getSegmentStrokeBounds,
   getWeightedCurveNormal,
@@ -253,16 +254,21 @@ export class Curve extends Base {
    * @return {@true if the curve was removed}
    */
   remove(): boolean {
-    let removed = false
-    if (this._path) {
+    const path = this._path
+    if (path) {
+      const segment1 = this._segment1
       const segment2 = this._segment2
-      const handleOut = segment2._handleOut
-      removed = segment2.remove()
-      if (removed) {
-        this._segment1._handleOut.set(handleOut)
+      const index = segment2._index!
+      path._removeSegments(index, index + 1)
+      segment1._handleOut.set(segment2._handleOut)
+      if (segment2.hasPen()) {
+        segment1._setPens(
+          getPlainPen({ ...segment2._penIn, ...segment1._penIn }),
+          getPlainPen({ ...segment1._penOut, ...segment2._penOut })
+        )
       }
     }
-    return removed
+    return !!path
   }
 
   /**

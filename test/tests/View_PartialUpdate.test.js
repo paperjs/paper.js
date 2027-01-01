@@ -336,7 +336,7 @@ describe('View Partial Updates', () => {
           strokeWidth: 4
         })
         if (width !== 1) {
-          compound.firstChild.strokeProfile = [{ offset: 0, width }]
+          compound.firstChild.pen = { scale: width }
         }
       }
     )

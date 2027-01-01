@@ -21,6 +21,7 @@ import paper, {
   Raster,
   Rectangle
 } from 'paper'
+import { setStops } from '../offsetting/check.mjs'
 import { createScene, expectScene } from './scene.js'
 
 function loadRaster(source) {
@@ -448,15 +449,11 @@ describe('Stroke profiles', () => {
     // A taper, and a stroke that swells and thins like pressure:
     new Path({
       segments: [
-        [20, 25],
-        [130, 25]
+        { point: [20, 25], pen: { scale: 0.1 } },
+        { point: [130, 25], pen: { scale: 1.5 } }
       ],
       strokeColor: 'black',
-      strokeWidth: 16,
-      strokeProfile: [
-        { offset: 0, width: 0.1, smooth: false },
-        { offset: 110, width: 1.5, smooth: false }
-      ]
+      strokeWidth: 16
     })
     const wave = new Path({
       segments: [
@@ -468,11 +465,11 @@ describe('Stroke profiles', () => {
       strokeWidth: 20
     })
     wave.smooth({ type: 'catmull-rom' })
-    wave.strokeProfile = [
-      { offset: 0, width: 0.1 },
-      { offset: wave.length * 0.4, width: 1.2 },
-      { offset: wave.length, width: 0.1 }
-    ]
+    setStops(wave, [
+      { offset: 0, scale: 0.1 },
+      { offset: wave.length * 0.4, scale: 1.2 },
+      { offset: wave.length, scale: 0.1 }
+    ])
     // A broad nib, a flat pen held at an angle:
     const nib = new Path({
       segments: [
@@ -487,7 +484,7 @@ describe('Stroke profiles', () => {
       strokeJoin: 'round'
     })
     nib.smooth({ type: 'catmull-rom' })
-    nib.strokeProfile = [{ offset: 0, aspect: 0.15, angle: -35 }]
+    setStops(nib, [{ offset: 0, ratio: 0.15, angle: -35 }])
     // A closed path, and fills under and over the profile:
     const ring = Path.circle({
       center: [55, 155],
@@ -495,10 +492,10 @@ describe('Stroke profiles', () => {
       strokeColor: '#e63',
       strokeWidth: 12
     })
-    ring.strokeProfile = [
-      { offset: 0, width: 0.3 },
-      { offset: ring.length / 2, width: 1.5 }
-    ]
+    setStops(ring, [
+      { offset: 0, scale: 0.3 },
+      { offset: ring.length / 2, scale: 1.5 }
+    ])
     ;['fill', 'stroke'].forEach((paintOrder, i) => {
       const square = Path.rectangle({
         point: [110 + i * 70, 125],
@@ -508,10 +505,10 @@ describe('Stroke profiles', () => {
         strokeWidth: 14,
         paintOrder
       })
-      square.strokeProfile = [
-        { offset: 0, width: 0.2, smooth: false },
-        { offset: square.length, width: 1.6, smooth: false }
-      ]
+      setStops(square, [
+        { offset: 0, scale: 0.2, smooth: false },
+        { offset: square.length, scale: 1.6, smooth: false }
+      ])
     })
     // A gradient as the stroke color, and an effect before the profile, whose
     // offset path carries it on:
@@ -528,21 +525,21 @@ describe('Stroke profiles', () => {
       strokeWidth: 18,
       strokeCap: 'round'
     })
-    gradient.strokeProfile = [
-      { offset: 0, width: 0.3 },
-      { offset: 60, width: 1 },
-      { offset: 120, width: 0.3 }
-    ]
+    setStops(gradient, [
+      { offset: 0, scale: 0.3 },
+      { offset: 60, scale: 1 },
+      { offset: 120, scale: 0.3 }
+    ])
     const offset = Path.rectangle({
       point: [195, 195],
       size: [70, 30],
       strokeColor: 'black',
       strokeWidth: 6
     })
-    offset.strokeProfile = [
-      { offset: 0, width: 0.3, smooth: false },
-      { offset: offset.length, width: 2, smooth: false }
-    ]
+    setStops(offset, [
+      { offset: 0, scale: 0.3, smooth: false },
+      { offset: offset.length, scale: 2, smooth: false }
+    ])
     offset.addEffect({ type: 'offset', parameters: { distance: 6 } })
     await expectScene()
   })

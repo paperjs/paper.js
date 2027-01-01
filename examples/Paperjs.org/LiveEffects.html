@@ -96,11 +96,9 @@
             },
             'Pressure': function() {
                 var path = presets['Wave']();
-                path.strokeProfile = [
-                    { offset: 0, width: 0.2 },
-                    { offset: path.length / 2, width: 1.6 },
-                    { offset: path.length, width: 0.2 }
-                ];
+                path.firstSegment.pen.scale = 0.2;
+                path.segments[2].pen.scale = 1.6;
+                path.lastSegment.pen.scale = 0.2;
                 return path;
             },
             'Blob': function() {

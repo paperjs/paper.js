@@ -35,6 +35,7 @@ import {
   getJustificationSide,
   getJustifiedOffset,
   getPathData,
+  getPenProps,
   getStrokeAlignment,
   isZero,
   paragraphKeys,
@@ -50,6 +51,7 @@ import type { RectangleLike } from '../basic/Rectangle.ts'
 import type { Raster } from '../item/Raster.ts'
 import type { SymbolItem } from '../item/SymbolItem.ts'
 import type { Path } from '../path/Path.ts'
+import type { SegmentProps } from '../path/Segment.ts'
 import type { CompoundPath } from '../path/CompoundPath.ts'
 import type { TextItem } from '../text/TextItem.ts'
 import type { TextLine } from '../text/layout.ts'
@@ -327,18 +329,18 @@ function exportCompoundPath(item: CompoundPath, options: Options): SvgNode {
   return createNode('path', attrs, options.formatter)
 }
 
-// Path data has no place for the names and data of segments, so store them
-// as JSON, keyed by the index of the segment across all paths of the item:
+// Path data has no place for the names, data and pens of segments, so store
+// them as JSON, keyed by the index of the segment across all paths of the item:
 function getSegmentsData(item: Path | CompoundPath): string | null {
   const paths = item._getPaths()
-  let entries: Record<number, { name?: string; data?: object }> | null = null
+  let entries: Record<number, Partial<SegmentProps>> | null = null
   let index = 0
   for (const path of paths) {
     for (const segment of path._segments) {
       const { _name: name, _data: data } = segment
       const hasData = data && !equals(data, {})
-      if (name || hasData) {
-        const entry: { name?: string; data?: object } = {}
+      if (name || hasData || segment.hasPen()) {
+        const entry: Partial<SegmentProps> = getPenProps(segment)
         if (name) {
           entry.name = name
         }

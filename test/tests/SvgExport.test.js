@@ -422,10 +422,8 @@ describe('SvgExport', () => {
       strokeWidth: 6,
       name: 'star'
     })
-    path.strokeProfile = [
-      { offset: 0, width: 1 },
-      { offset: 100, width: 2 }
-    ]
+    path.firstSegment.pen.scale = 1
+    path.segments[5].pen.scale = 2
     const offset = Path.circle({
       center: [150, 50],
       radius: 20,

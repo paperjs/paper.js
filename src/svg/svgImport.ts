@@ -1121,8 +1121,9 @@ function getData(node: Element): Record<string, any> | null {
   return json ? Object.assign(data ?? {}, JSON.parse(json)) : data
 }
 
-// Restores the names and data of segments as svgExport stores them, unless
-// another editor changed the path so that their indices don't fit anymore:
+// Restores the names, data and pens of segments as svgExport stores them,
+// unless another editor changed the path so that their indices don't fit
+// anymore:
 function setSegmentsData(item: PathItem, node: Element) {
   const json = node.getAttribute('data-paper-segments')
   if (json) {
@@ -1137,6 +1138,10 @@ function setSegmentsData(item: PathItem, node: Element) {
         }
         if (entry.data) {
           segment._data = entry.data
+        }
+        if (entry.pen || entry.penIn || entry.penOut) {
+          segment.penIn = entry.penIn ?? entry.pen
+          segment.penOut = entry.penOut ?? entry.pen
         }
       }
     }

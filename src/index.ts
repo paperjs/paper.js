@@ -98,7 +98,7 @@ declare namespace paper {
   export type PathItem = core.PathItem
   export type Path = core.Path
   export type CompoundPath = core.CompoundPath
-  export type StrokeProfileStop = core.StrokeProfileStop
+  export type Pen = core.Pen
   export type PathFlattener = core.PathFlattener
   export type TextItem = core.TextItem
   export type PointText = core.PointText

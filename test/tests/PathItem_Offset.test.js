@@ -36,7 +36,8 @@ import {
   checkProfileOutline,
   createPath,
   getTolerance,
-  joins
+  joins,
+  setStops
 } from '../offsetting/check.mjs'
 
 describe('PathItem#offset() and #outline()', () => {
@@ -50,12 +51,12 @@ describe('PathItem#offset() and #outline()', () => {
   function getDeviation(path, outline) {
     const pens = []
     for (let offset = 0; offset <= path.length; offset += 0.05) {
-      const stop = path.getStrokeProfileAt(offset)
-      const a = path.strokeWidth / 2 * stop.width
+      const stop = path.getPenAt(offset)
+      const a = path.strokeWidth / 2 * stop.scale
       pens.push({
         point: path.getPointAt(offset),
         a,
-        b: a * stop.aspect,
+        b: a * stop.ratio,
         angle: stop.angle
       })
     }
@@ -305,17 +306,15 @@ describe('PathItem#offset() and #outline()', () => {
       segments: [[0, 0], [100, 0]],
       strokeColor: 'black',
       dashArray: [10, 30],
-      strokeProfile: [
-        { offset: 0, width: 1 },
-        { offset: 100, width: 3, smooth: false }
-      ],
       insert: false
     })
+    line.firstSegment.pen = { scale: 1, smooth: true }
+    line.lastSegment.pen = { scale: 3, smooth: false }
     equals(
       line
         .dash({ insert: false })
-        .children.map(dash => dash.getStrokeProfileAt(0).width),
-      [0, 40, 80].map(offset => line.getStrokeProfileAt(offset).width)
+        .children.map(dash => dash.getPenAt(0).scale),
+      [0, 40, 80].map(offset => line.getPenAt(offset).scale)
     )
   })
 
@@ -394,30 +393,32 @@ describe('PathItem#offset() and #outline()', () => {
     // Plain paths with the stops of their profiles outline as the items do:
     const segments = [[0, 0], [60, 40], [120, 0]]
     const profile = [
-      { offset: 0, width: 0.2 },
-      { offset: 70, width: 1.5, aspect: 0.5, angle: 30 },
-      { offset: 140, width: 0.6, smooth: false }
+      { offset: 0, scale: 0.2 },
+      { offset: 70, scale: 1.5, ratio: 0.5, angle: 30 },
+      { offset: 140, scale: 0.6, smooth: false }
     ]
     const path = new Path({
       segments,
       strokeColor: 'black',
       strokeWidth: 10,
-      strokeProfile: profile,
       insert: false
     })
+    setStops(path, profile)
     for (const dashes of [{}, { dashArray: [30, 15], dashOffset: 5 }]) {
       const item = path.outline({ ...dashes, insert: false })
       const region = outline([{ segments, closed: false, profile }], {
         width: 10,
         ...dashes
       })
+      // The item's curves are divided at the stops, so the fits differ within
+      // their tolerance:
       const message = dashes.dashArray ? 'dashed' : 'solid'
       equals(getRegionBounds(region), item.bounds, message, { tolerance: 1e-6 })
       equals(
         region.paths.reduce((area, path) => area + getPathArea(path), 0),
         item.area,
         message,
-        { tolerance: 1e-6 }
+        { tolerance: 0.01 }
       )
     }
   })
@@ -430,8 +431,8 @@ describe('PathItem#offset() and #outline()', () => {
             segments: [[0, 0], [30, 0]],
             closed: false,
             profile: [
-              { offset: 0, width: 1.5, smooth: false },
-              { offset, width: 1, aspect: 0.5, angle: 30, smooth: false }
+              { offset: 0, scale: 1.5, smooth: false },
+              { offset, scale: 1, ratio: 0.5, angle: 30, smooth: false }
             ]
           }
         ],
@@ -453,10 +454,10 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'square',
       insert: false
     })
-    curve.strokeProfile = [
-      { offset: 624.17, width: 0.11, aspect: 0.27, angle: 177.66 },
-      { offset: 624.17, width: 0.18, angle: -85.57 }
-    ]
+    setStops(curve, [
+      { offset: 624.17, scale: 0.11, ratio: 0.27, angle: 177.66 },
+      { offset: 624.17, scale: 0.18, angle: -85.57 }
+    ])
     equals(checkProfileOutline(paper, curve), [], 'step within the path')
     const path = new Path({
       segments: [[33354, 45397], [8846, 48107]],
@@ -464,10 +465,10 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'square',
       insert: false
     })
-    path.strokeProfile = [
-      { offset: path.length, width: 0.67, angle: -154.77 },
-      { offset: path.length, width: 0.06, aspect: 0.28, smooth: false }
-    ]
+    setStops(path, [
+      { offset: path.length, scale: 0.67, angle: -154.77 },
+      { offset: path.length, scale: 0.06, ratio: 0.28, smooth: false }
+    ])
     equals(
       checkProfileOutline(paper, path),
       [],
@@ -576,10 +577,10 @@ describe('PathItem#offset() and #outline()', () => {
     equals(getDashes(rectangle), [8, 240])
     // Dashes keep the pens of the stroke profile where they lie:
     line.set({ dashArray: [10, 30], strokeCap: 'butt', strokeWidth: 10 })
-    line.strokeProfile = [
-      { offset: 0, width: 0.5 },
-      { offset: 100, width: 2, smooth: false }
-    ]
+    setStops(line, [
+      { offset: 0, scale: 0.5 },
+      { offset: 100, scale: 2, smooth: false }
+    ])
     const dashes = line.outline({ insert: false }).children
     equals(dashes.length, 3)
     equals(dashes[2].bounds.height > dashes[0].bounds.height * 2, true)
@@ -593,30 +594,30 @@ describe('PathItem#offset() and #outline()', () => {
         const segments = [[50, 300], [200, 100], [350, 300], [380, 150]]
         const path = new Path({ segments, ...style, insert: false })
         const plain = path.outline({ insert: false })
-        path.strokeProfile = [{ offset: 0, width: 1 }]
+        setStops(path, [{ offset: 0, scale: 1 }])
         const profiled = path.outline({ insert: false })
         equals(plain.exclude(profiled, { insert: false }).area, 0, null, {
           tolerance: 0.5
         })
       }
     }
-    const createLine = (strokeProfile, strokeCap = 'butt') => {
+    const createLine = (stops, strokeCap = 'butt') => {
       const line = new Path({
         segments: [[0, 0], [100, 0]],
         strokeWidth: 20,
         strokeCap,
         insert: false
       })
-      line.strokeProfile = strokeProfile
+      setStops(line, stops)
       return line.outline({ insert: false })
     }
     // A flat pen along the line, and across it:
     equals(
-      createLine([{ offset: 0, aspect: 0.2 }]).bounds,
+      createLine([{ offset: 0, ratio: 0.2 }]).bounds,
       new Rectangle(0, -2, 100, 4)
     )
     equals(
-      createLine([{ offset: 0, aspect: 0.2, angle: 90 }]).bounds,
+      createLine([{ offset: 0, ratio: 0.2, angle: 90 }]).bounds,
       new Rectangle(0, -10, 100, 20)
     )
     // A taper in a straight line touches its sides behind the pens'
@@ -624,8 +625,8 @@ describe('PathItem#offset() and #outline()', () => {
     const k = 0.15
     equals(
       createLine([
-        { offset: 0, width: 0.5, smooth: false },
-        { offset: 100, width: 2, smooth: false }
+        { offset: 0, scale: 0.5, smooth: false },
+        { offset: 100, scale: 2, smooth: false }
       ]).area,
       25 * Math.sqrt(1 - k * k) * (100 - k * 15),
       null,
@@ -634,9 +635,9 @@ describe('PathItem#offset() and #outline()', () => {
     // Steps end the parts straight across:
     equals(
       createLine([
-        { offset: 0, width: 0.5 },
-        { offset: 40, width: 0.5 },
-        { offset: 40, width: 2 }
+        { offset: 0, scale: 0.5 },
+        { offset: 40, scale: 0.5 },
+        { offset: 40, scale: 2 }
       ]).area,
       40 * 10 + 60 * 40,
       null,
@@ -648,11 +649,11 @@ describe('PathItem#offset() and #outline()', () => {
       strokeWidth: 20,
       insert: false
     })
-    stepJoint.strokeProfile = [
-      { offset: 0, width: 0.5 },
-      { offset: 40, width: 0.5 },
-      { offset: 40, width: 2 }
-    ]
+    setStops(stepJoint, [
+      { offset: 0, scale: 0.5 },
+      { offset: 40, scale: 0.5 },
+      { offset: 40, scale: 2 }
+    ])
     equals(
       stepJoint.outline({ insert: false }).area,
       40 * 10 + 60 * 40,
@@ -661,9 +662,9 @@ describe('PathItem#offset() and #outline()', () => {
     )
     // Where the pen grows faster than it moves, it covers its own motion:
     const burst = createLine([
-      { offset: 0, width: 0.1 },
-      { offset: 10, width: 3 },
-      { offset: 100, width: 1 }
+      { offset: 0, scale: 0.1 },
+      { offset: 10, scale: 3 },
+      { offset: 100, scale: 1 }
     ])
     const pen = Path.circle({ center: [10, 0], radius: 30, insert: false })
     equals(pen.subtract(burst, { insert: false }).area, 0, null, {
@@ -678,10 +679,10 @@ describe('PathItem#offset() and #outline()', () => {
       insert: false
     })
     wave.smooth({ type: 'catmull-rom' })
-    wave.strokeProfile = [
-      { offset: 0, width: 1.2, aspect: 0.15, angle: 0 },
+    setStops(wave, [
+      { offset: 0, scale: 1.2, ratio: 0.15, angle: 0 },
       { offset: wave.length, angle: 180 }
-    ]
+    ])
     const peak = new Point(260, 180)
     equals(
       wave.outline({ insert: false }).getNearestPoint(peak).getDistance(peak) >
@@ -699,12 +700,12 @@ describe('PathItem#offset() and #outline()', () => {
     })
     pressure.smooth({ type: 'catmull-rom' })
     const { length } = pressure
-    pressure.strokeProfile = [
-      { offset: 0, width: 0.2, aspect: 0.15, angle: -35 },
-      { offset: length * 0.3, width: 1.4 },
-      { offset: length * 0.7, width: 1.1 },
-      { offset: length, width: 0.2 }
-    ]
+    setStops(pressure, [
+      { offset: 0, scale: 0.2, ratio: 0.15, angle: -35 },
+      { offset: length * 0.3, scale: 1.4 },
+      { offset: length * 0.7, scale: 1.1 },
+      { offset: length, scale: 0.2 }
+    ])
     const getSeams = outline =>
       outline.segments.filter(segment => {
         const { handleIn, handleOut } = segment
@@ -728,7 +729,7 @@ describe('PathItem#offset() and #outline()', () => {
       strokeWidth: 40,
       insert: false
     })
-    straight.strokeProfile = [{ offset: 0, width: 1, aspect: 0.3, angle: 30 }]
+    setStops(straight, [{ offset: 0, scale: 1, ratio: 0.3, angle: 30 }])
     equals(
       straight.outline({ insert: false }).pathData,
       'M86.01379,88.73057h300l27.97243,22.53886h-300z',
@@ -737,10 +738,7 @@ describe('PathItem#offset() and #outline()', () => {
     equals(getDeviation(pressure, pressureOutline) < 0.1, true, 'tolerance')
     // Also at a smooth stop between curves:
     const joint = pressure.clone({ insert: false })
-    joint.strokeProfile = pressure.strokeProfile.concat({
-      offset: joint.segments[2].location.offset,
-      width: 1.2
-    })
+    joint.segments[2].pen = { scale: 1.2, smooth: true }
     equals(getSeams(joint.outline({ insert: false })), 0, 'seams at joint')
     // Stops that keep values in straight lines add no pens, also where their
     // slopes on both sides differ in the last digits:
@@ -751,20 +749,20 @@ describe('PathItem#offset() and #outline()', () => {
     })
     taper.smooth({ type: 'catmull-rom' })
     const taperEnds = [
-      { offset: 0, width: 0.2, aspect: 0.15, angle: -35, smooth: false },
+      { offset: 0, scale: 0.2, ratio: 0.15, angle: -35, smooth: false },
       {
         offset: taper.length,
-        width: 1.4,
-        aspect: 0.5,
+        scale: 1.4,
+        ratio: 0.5,
         angle: 60,
         smooth: false
       }
     ]
-    taper.strokeProfile = taperEnds
+    setStops(taper, taperEnds)
     const taperOutline = taper.outline({ insert: false })
-    const stop = taper.getStrokeProfileAt(taper.segments[2].location.offset)
-    stop.smooth = false
-    taper.strokeProfile = [taperEnds[0], stop, taperEnds[1]]
+    const middle = taper.segments[2]
+    middle.pen = taper.getPenAt(middle.location)
+    middle.pen.smooth = false
     equals(
       taper.outline({ insert: false }).segments.length,
       taperOutline.segments.length,
@@ -794,12 +792,12 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    spin.strokeProfile = [
-      { offset: 0, width: 0.2, aspect: 0.15, angle: -35 },
-      { offset: 308.64439, width: 1.03, angle: -47.47409 },
-      { offset: 720.17024, width: 1.1 },
-      { offset: 1028.81462, width: 3.2, aspect: 1.29, angle: 2378.48632 }
-    ]
+    setStops(spin, [
+      { offset: 0, scale: 0.2, ratio: 0.15, angle: -35 },
+      { offset: 308.64439, scale: 1.03, angle: -47.47409 },
+      { offset: 720.17024, scale: 1.1 },
+      { offset: 1028.81462, scale: 3.2, ratio: 1.29, angle: 2378.48632 }
+    ])
     // The last pen lies within the outline, sampled on its exact ellipse, as
     // the cubics of Path.ellipse() bulge out a little. Its edge is the
     // outline's there:
@@ -830,12 +828,12 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    brush.strokeProfile = [
-      { offset: 0, width: 0.2, aspect: 0.3, angle: 0 },
-      { offset: 120, width: 1.5, aspect: 1 },
-      { offset: 220, width: 0.6, angle: 120 },
-      { offset: brush.length, width: 1.2, aspect: 0.2, angle: 30 }
-    ]
+    setStops(brush, [
+      { offset: 0, scale: 0.2, ratio: 0.3, angle: 0 },
+      { offset: 120, scale: 1.5, ratio: 1 },
+      { offset: 220, scale: 0.6, angle: 120 },
+      { offset: brush.length, scale: 1.2, ratio: 0.2, angle: 30 }
+    ])
     equals(
       getDeviation(brush, brush.outline({ insert: false })) < 0.15,
       true,
@@ -849,15 +847,15 @@ describe('PathItem#offset() and #outline()', () => {
       strokeWidth: 4,
       insert: false
     })
-    hook.strokeProfile = [
-      { offset: 88.89864587887895, width: 0.01, angle: 0 },
-      { offset: 88.89864587887895, width: 0.5378344890372057 },
+    setStops(hook, [
+      { offset: 88.89864587887895, scale: 0.01, angle: 0 },
+      { offset: 88.89864587887895, scale: 0.5378344890372057 },
       {
         offset: 909.1328934785826,
-        width: 1.5462994098413265,
+        scale: 1.5462994098413265,
         angle: 894.3395560580952
       }
-    ]
+    ])
     equals(hook.outline({ insert: false }).isEmpty(), false)
     // Strips whose ends stand still, where a curve slows down sharply at its
     // end, sweep nothing, instead of sides fitted to noise:
@@ -874,11 +872,11 @@ describe('PathItem#offset() and #outline()', () => {
       strokeWidth: 12942.21,
       insert: false
     })
-    stall.strokeProfile = [{ offset: 0, width: 1.64 }]
+    setStops(stall, [{ offset: 0, scale: 1.64 }])
     equals(stall.outline({ insert: false }).curves.length < 100, true)
     // Round caps are the pens at the ends:
     equals(
-      createLine([{ offset: 0, aspect: 0.5, angle: 90 }], 'round').bounds,
+      createLine([{ offset: 0, ratio: 0.5, angle: 90 }], 'round').bounds,
       new Rectangle(-5, -10, 110, 20)
     )
     // Closed paths join their last curves to the first ones with the pens
@@ -893,10 +891,10 @@ describe('PathItem#offset() and #outline()', () => {
           insert: false
         })
         const { length } = triangle
-        triangle.strokeProfile = [
-          { offset: offset % length, width: 0.5 },
-          { offset: (offset + length / 2) % length, width: 2 }
-        ]
+        setStops(triangle, [
+          { offset: offset % length, scale: 0.5 },
+          { offset: (offset + length / 2) % length, scale: 2 }
+        ])
         return triangle.outline({ insert: false })
       }
       const triangle1 = createTriangle([[0, 0], [200, 0], [100, 150]], 0)
@@ -918,7 +916,7 @@ describe('PathItem#offset() and #outline()', () => {
       strokeWidth: 60,
       insert: false
     })
-    cusp.strokeProfile = [{ offset: 0, width: 0.84, aspect: 0.72, angle: 130 }]
+    setStops(cusp, [{ offset: 0, scale: 0.84, ratio: 0.72, angle: 130 }])
     equals(
       getDeviation(cusp, cusp.outline({ insert: false })) < 0.2,
       true,
@@ -936,7 +934,7 @@ describe('PathItem#offset() and #outline()', () => {
       strokeJoin: 'bevel',
       insert: false
     })
-    bevel.strokeProfile = [{ offset: 0, width: 0.04, aspect: 0.36 }]
+    setStops(bevel, [{ offset: 0, scale: 0.04, ratio: 0.36 }])
     equals(
       getDeviation(bevel, bevel.outline({ insert: false })) < 0.1,
       true,
@@ -957,7 +955,7 @@ describe('PathItem#offset() and #outline()', () => {
       insert: false
     })
     const plain = hooked.outline({ insert: false })
-    hooked.strokeProfile = [{ offset: 0, width: 1 }]
+    setStops(hooked, [{ offset: 0, scale: 1 }])
     equals(
       hooked.outline({ insert: false }).exclude(plain, { insert: false }).area,
       0,
@@ -979,7 +977,7 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    notched.strokeProfile = [{ offset: 0, width: 0.18 }]
+    setStops(notched, [{ offset: 0, scale: 0.18 }])
     const notchedOutline = notched.outline({ insert: false })
     equals(
       notchedOutline.contains(new Point(316.33, 36.44)),
@@ -998,7 +996,7 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'square',
       insert: false
     })
-    capped.strokeProfile = [{ offset: 0, width: 1 }]
+    setStops(capped, [{ offset: 0, scale: 1 }])
     equals(
       capped.outline({ insert: false }).className,
       'Path',
@@ -1017,7 +1015,7 @@ describe('PathItem#offset() and #outline()', () => {
     })
     const closingPlain = closing.outline({ insert: false })
     closing.strokeWidth = 72
-    closing.strokeProfile = [{ offset: 0, width: 0.13 }]
+    setStops(closing, [{ offset: 0, scale: 0.13 }])
     equals(
       Math.max(
         ...closing
@@ -1039,10 +1037,10 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'butt',
       insert: false
     })
-    spinning.strokeProfile = [
-      { offset: 0, width: 1, aspect: 0.2, angle: 0 },
-      { offset: spinning.length, width: 1, aspect: 0.2, angle: 360 }
-    ]
+    setStops(spinning, [
+      { offset: 0, scale: 1, ratio: 0.2, angle: 0 },
+      { offset: spinning.length, scale: 1, ratio: 0.2, angle: 360 }
+    ])
     const spinningOutline = spinning.outline({ insert: false })
     equals(
       spinningOutline.contains(new Point(116.8, -43)),
@@ -1072,7 +1070,7 @@ describe('PathItem#offset() and #outline()', () => {
       insert: false
     })
     const { area } = short.outline({ insert: false })
-    short.strokeProfile = [{ offset: 0, width: 1 }]
+    setStops(short, [{ offset: 0, scale: 1 }])
     equals(short.outline({ insert: false }).area, area, 'round join', {
       tolerance: 100
     })
@@ -1081,17 +1079,16 @@ describe('PathItem#offset() and #outline()', () => {
     const changing = join =>
       new Path({
         segments: [
-          [0, 0],
+          { point: [0, 0], pen: { scale: 1, smooth: true } },
           [100, 0],
-          [100 + 20 * Math.cos(1), 20 * Math.sin(1)]
+          {
+            point: [100 + 20 * Math.cos(1), 20 * Math.sin(1)],
+            pen: { scale: 0.9, smooth: true }
+          }
         ],
         strokeWidth: 120,
         strokeJoin: join,
         strokeCap: 'butt',
-        strokeProfile: [
-          { offset: 0, width: 1 },
-          { offset: 120, width: 0.9 }
-        ],
         insert: false
       }).outline({ insert: false }).area
     const radius = 60 * (1 - 0.1 * 100 / 120)
@@ -1106,18 +1103,17 @@ describe('PathItem#offset() and #outline()', () => {
     const stepped = join =>
       new Path({
         segments: [
-          [0, 0],
-          [100, 0],
+          { point: [0, 0], pen: { scale: 1, smooth: true } },
+          {
+            point: [100, 0],
+            penIn: { scale: 1, smooth: true },
+            penOut: { scale: 0.8, smooth: true }
+          },
           [100 + 20 * Math.cos(1), 20 * Math.sin(1)]
         ],
         strokeWidth: 120,
         strokeJoin: join,
         strokeCap: 'butt',
-        strokeProfile: [
-          { offset: 0, width: 1 },
-          { offset: 100, width: 1 },
-          { offset: 100, width: 0.8 }
-        ],
         insert: false
       }).outline({ insert: false }).area
     equals(
@@ -1138,7 +1134,7 @@ describe('PathItem#offset() and #outline()', () => {
     const thin = cornered.clone({ insert: false })
     thin.strokeWidth *= 0.05
     const corneredPlain = thin.outline({ insert: false })
-    cornered.strokeProfile = [{ offset: 0, width: 0.05 }]
+    setStops(cornered, [{ offset: 0, scale: 0.05 }])
     equals(
       Math.max(
         ...cornered
@@ -1156,7 +1152,7 @@ describe('PathItem#offset() and #outline()', () => {
       pathData: 'M695,173c0,0 10,11 0,211',
       strokeWidth: 62,
       strokeCap: 'butt',
-      strokeProfile: [{ offset: 0, width: 1 }],
+      pen: { scale: 1 },
       insert: false
     })
     equals(
@@ -1184,7 +1180,7 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    path.strokeProfile = [{ offset: 3533.48, width: 0.04 }]
+    setStops(path, [{ offset: 3533.48, scale: 0.04 }])
     equals(checkProfileOutline(paper, path), [])
   })
 
@@ -1201,12 +1197,12 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'butt',
       insert: false
     })
-    tapering.strokeProfile = [
-      { offset: 397.31, width: 0.53 },
-      { offset: 309.57, width: 0.03, aspect: 0.21, angle: 218.24 },
-      { offset: 349.3, width: 1.6, angle: 30.44 },
-      { offset: 768.91, width: 0.16, angle: -82.67 }
-    ]
+    setStops(tapering, [
+      { offset: 397.31, scale: 0.53 },
+      { offset: 309.57, scale: 0.03, ratio: 0.21, angle: 218.24 },
+      { offset: 349.3, scale: 1.6, angle: 30.44 },
+      { offset: 768.91, scale: 0.16, angle: -82.67 }
+    ])
     equals(checkProfileOutline(paper, tapering), [], 'tapering strips')
     // Narrow strips can vanish and appear again between two samples
     // without their ends moving far on the pen:
@@ -1224,10 +1220,10 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'square',
       insert: false
     })
-    turning.strokeProfile = [
-      { offset: 108.71, width: 0.04, aspect: 0.52, angle: -109.18 },
-      { offset: 132.77, width: 0.25, aspect: 0.15, angle: 352.02 }
-    ]
+    setStops(turning, [
+      { offset: 108.71, scale: 0.04, ratio: 0.52, angle: -109.18 },
+      { offset: 132.77, scale: 0.25, ratio: 0.15, angle: 352.02 }
+    ])
     equals(checkProfileOutline(paper, turning), [], 'narrow strips')
     // Where a curve continues a loop, the parts on both sides of the joint
     // can miss each other, and the union leaves no slit between them:
@@ -1244,16 +1240,16 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    loop.strokeProfile = [
+    setStops(loop, [
       {
         offset: 875.18,
-        width: 0.06,
-        aspect: 0.32,
+        scale: 0.06,
+        ratio: 0.32,
         angle: -171.69,
         smooth: false
       },
-      { offset: 344.7, width: 1.27, aspect: 0.52, angle: 142 }
-    ]
+      { offset: 344.7, scale: 1.27, ratio: 0.52, angle: 142 }
+    ])
     equals(checkProfileOutline(paper, loop), [], 'continued loop')
     // Where a sliver is left out in a tight turn, the strips around it still
     // meet, and the union leaves no slit between them:
@@ -1268,9 +1264,9 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'butt',
       insert: false
     })
-    sliverHook.strokeProfile = [
-      { offset: 10.62, width: 0.37, aspect: 0.47, smooth: false }
-    ]
+    setStops(sliverHook, [
+      { offset: 10.62, scale: 0.37, ratio: 0.47, smooth: false }
+    ])
     equals(checkProfileOutline(paper, sliverHook), [], 'sliver in a hook')
     // A curve that reverses along its line is swept in straight runs, which
     // share its length, so the profile reaches the end of the path:
@@ -1285,10 +1281,10 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    reversal.strokeProfile = [
-      { offset: 0, width: 0.13, angle: -151.84 },
-      { offset: 611.18, width: 0.01 }
-    ]
+    setStops(reversal, [
+      { offset: 0, scale: 0.13, angle: -151.84 },
+      { offset: 611.18, scale: 0.01 }
+    ])
     equals(checkProfileOutline(paper, reversal), [], 'reversing curve')
     // Where the strips change more than once between two samples, the
     // sides split at the first of the changes:
@@ -1304,17 +1300,17 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'butt',
       insert: false
     })
-    changes.strokeProfile = [
+    setStops(changes, [
       {
         offset: 11419.52,
-        width: 0.01,
-        aspect: 0.84,
+        scale: 0.01,
+        ratio: 0.84,
         angle: -261.02,
         smooth: false
       },
-      { offset: 10993.11, width: 1.4 },
-      { offset: 9197.46, width: 0.04, aspect: 1.37, smooth: false }
-    ]
+      { offset: 10993.11, scale: 1.4 },
+      { offset: 9197.46, scale: 0.04, ratio: 1.37, smooth: false }
+    ])
     equals(checkProfileOutline(paper, changes), [], 'strip changes')
     // The check finds the nearest pens also where they change faster than
     // it samples them:
@@ -1327,10 +1323,10 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'butt',
       insert: false
     })
-    fastTaper.strokeProfile = [
-      { offset: 27214.55, width: 1.37 },
-      { offset: 28431.94, width: 0.82 }
-    ]
+    setStops(fastTaper, [
+      { offset: 27214.55, scale: 1.37 },
+      { offset: 28431.94, scale: 0.82 }
+    ])
     equals(checkProfileOutline(paper, fastTaper), [], 'fast taper')
     // Where a piece folds over, its halves connect the strips around it, also
     // where they are thin, or where slivers moved the sides:
@@ -1346,15 +1342,15 @@ describe('PathItem#offset() and #outline()', () => {
         strokeWidth: 136.13,
         strokeJoin: 'round',
         strokeCap: 'round',
-        strokeProfile: [
+        stops: [
           {
             offset: 875.1773676354364,
-            width: 0.06,
-            aspect: 0.32,
+            scale: 0.06,
+            ratio: 0.32,
             angle: -171.69,
             smooth: false
           },
-          { offset: 344.7, width: 1.27, aspect: 0.52, angle: 142 }
+          { offset: 344.7, scale: 1.27, ratio: 0.52, angle: 142 }
         ]
       },
       'fold of two slivers in a tight turn': {
@@ -1366,7 +1362,7 @@ describe('PathItem#offset() and #outline()', () => {
         strokeWidth: 1.36,
         strokeJoin: 'round',
         strokeCap: 'butt',
-        strokeProfile: [{ offset: 2.14, width: 0.35, aspect: 1.44 }]
+        stops: [{ offset: 2.14, scale: 0.35, ratio: 1.44 }]
       },
       'fold with one sliver in a tight turn': {
         segments: [
@@ -1380,12 +1376,12 @@ describe('PathItem#offset() and #outline()', () => {
         strokeWidth: 1.13,
         strokeJoin: 'bevel',
         strokeCap: 'round',
-        strokeProfile: [
-          { offset: 18.97, width: 0.01, angle: -147.52 },
+        stops: [
+          { offset: 18.97, scale: 0.01, angle: -147.52 },
           {
             offset: 9.24,
-            width: 0.63,
-            aspect: 0.62,
+            scale: 0.63,
+            ratio: 0.62,
             angle: 218.42,
             smooth: false
           }
@@ -1401,20 +1397,20 @@ describe('PathItem#offset() and #outline()', () => {
         strokeWidth: 1.47,
         strokeJoin: 'round',
         strokeCap: 'round',
-        strokeProfile: [
+        stops: [
           {
             offset: 16.31968273421951,
-            width: 0.3,
+            scale: 0.3,
             angle: -204.46,
             smooth: false
           },
-          { offset: 17.67, width: 2.38, aspect: 0.05, angle: -354.92 }
+          { offset: 17.67, scale: 2.38, ratio: 0.05, angle: -354.92 }
         ]
       }
     }
-    for (const [name, { strokeProfile, ...props }] of Object.entries(folds)) {
+    for (const [name, { stops, ...props }] of Object.entries(folds)) {
       const path = new Path({ ...props, insert: false })
-      path.strokeProfile = strokeProfile
+      setStops(path, stops)
       equals(checkProfileOutline(paper, path), [], name)
     }
     // Where a fold's still point runs out and back along a chord, the fitted
@@ -1435,12 +1431,12 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    foldBack.strokeProfile = [
-      { offset: 92.11249013439037, width: 2.48, angle: -92.54, smooth: false },
-      { offset: 77.58, width: 0.01, angle: -114.68 },
-      { offset: 89.90947251479375, width: 1.21, aspect: 0.07 },
-      { offset: 54.72, width: 0.04, aspect: 1.21, angle: 95.79, smooth: false }
-    ]
+    setStops(foldBack, [
+      { offset: 92.11249013439037, scale: 2.48, angle: -92.54, smooth: false },
+      { offset: 77.58, scale: 0.01, angle: -114.68 },
+      { offset: 89.90947251479375, scale: 1.21, ratio: 0.07 },
+      { offset: 54.72, scale: 0.04, ratio: 1.21, angle: 95.79, smooth: false }
+    ])
     equals(checkProfileOutline(paper, foldBack), [], 'still point folding back')
     // Where the path runs along a flat pen, a sliver of a strip is too thin
     // to add, but one of its sides too long for the next strip to start in
@@ -1471,10 +1467,10 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    flatNib.strokeProfile = [
-      { offset: 0, width: 1, aspect: 0.2, angle: 30 },
-      { offset: flatNib.length, width: 0, aspect: 0.2, angle: 30 }
-    ]
+    setStops(flatNib, [
+      { offset: 0, scale: 1, ratio: 0.2, angle: 30 },
+      { offset: flatNib.length, scale: 0, ratio: 0.2, angle: 30 }
+    ])
     equals(checkProfileOutline(paper, flatNib), [], 'sliver along a flat pen')
     // Where one end of the pen changes its motion twice between two samples,
     // around a change of the other end, both changes are found:
@@ -1491,11 +1487,11 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'round',
       insert: false
     })
-    doubleChange.strokeProfile = [
-      { offset: 92.11249013439037, width: 2.48, angle: -92.54, smooth: false },
-      { offset: 89.90947251479375, width: 1.21, aspect: 0.07 },
-      { offset: 54.72, width: 0.04, aspect: 1.21, angle: 95.79, smooth: false }
-    ]
+    setStops(doubleChange, [
+      { offset: 92.11249013439037, scale: 2.48, angle: -92.54, smooth: false },
+      { offset: 89.90947251479375, scale: 1.21, ratio: 0.07 },
+      { offset: 54.72, scale: 0.04, ratio: 1.21, angle: 95.79, smooth: false }
+    ])
     equals(checkProfileOutline(paper, doubleChange), [], 'double change')
     // The strips of a fold share a loop, which the union finds them to
     // overlap in, also where rounding moves their copies of it apart:
@@ -1510,7 +1506,7 @@ describe('PathItem#offset() and #outline()', () => {
       strokeCap: 'butt',
       insert: false
     })
-    foldLoop.strokeProfile = [{ offset: 1.91, width: 0.38, angle: 160.52 }]
+    setStops(foldLoop, [{ offset: 1.91, scale: 0.38, angle: 160.52 }])
     equals(checkProfileOutline(paper, foldLoop), [], 'loop in a fold')
   })
 })
@@ -1552,7 +1548,7 @@ describe('PathItem offsetting', () => {
             strokeJoin,
             strokeCap
           })
-          path.strokeProfile = [{ offset: 0, width: 1 }]
+          setStops(path, [{ offset: 0, scale: 1 }])
           expect(checkOutline(paper, path)).toEqual([])
         })
       }
@@ -1580,7 +1576,7 @@ describe('PathItem offsetting', () => {
           const style = { strokeWidth, strokeJoin, strokeCap }
           const path = createPath(paper, entry, style)
           const profiled = createPath(paper, entry, style)
-          profiled.strokeProfile = [{ offset: 0, width: 1 }]
+          setStops(profiled, [{ offset: 0, scale: 1 }])
           const outline = path.outline({ insert: false })
           const other = profiled.outline({ insert: false })
           const tolerance = 2 * getTolerance(strokeWidth / 2)

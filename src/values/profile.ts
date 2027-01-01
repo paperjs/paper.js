@@ -11,48 +11,42 @@
  */
 
 // Stroke profiles as plain entries: the values of the pen at offsets along a
-// path, and how they change between them, see StrokeProfile.
+// path, and how they change between them, see Pen.
 import { GEOMETRIC_EPSILON } from '../util/numerical.ts'
 
 const { floor } = Math
 
 // The values of the pen, with their defaults where no stop sets them:
-export const penDefaults = { width: 1, aspect: 1, angle: 0 }
+export const penDefaults = { scale: 1, ratio: 1, angle: 0 }
 
 export type PenKey = keyof typeof penDefaults
 
 export const penKeys = Object.keys(penDefaults) as PenKey[]
 
-// A stop of the profile by its offset, see StrokeProfile:
+export type PenOption = PenKey | 'smooth'
+
+export const penOptions: PenOption[] = [...penKeys, 'smooth']
+
+// The pen of a segment, with only the values that it sets. Segments share these
+// objects, so they are replaced, never changed:
+export type PlainPen = { [key in PenKey]?: number } & { smooth?: boolean }
+
+// A stop of the profile by its offset:
 export type ProfileEntry = {
   offset: number
-  smooth?: boolean // Smooth unless false, as StrokeProfileStop#smooth
+  smooth?: boolean // Smooth unless false
 } & { [key in PenKey]?: number | null }
 
-// The values that stand in for those that entries don't set:
-export type PenFallbacks = { [key in PenKey]?: number }
-
-// A stroke profile taken off a path, see takeStrokeProfile():
+// The stroke profile of a path, see getPenPart():
 export type ProfilePart = {
   entries: ProfileEntry[]
   length: number
   closed: boolean
 }
 
-// A stretch of a stroke profile from an offset on, also beyond the end of
-// closed paths and around them, and backwards if reversed, or a gap of the
-// length between two of them, without a profile, see
-// setStrokeProfileRuns():
-export type ProfileRun = {
-  part: ProfilePart | null
-  start: number
-  length: number
-  reversed?: boolean
-}
-
 // The values of the pen of a stroke profile with their first and second
 // derivatives along the path:
-export type PenValues = { width: number[]; aspect: number[]; angle: number[] }
+export type PenValues = { scale: number[]; ratio: number[]; angle: number[] }
 
 // The side of a step in the values that they are taken on:
 export type StepSide = 'before' | 'after'
@@ -120,7 +114,7 @@ export function getProfilePens({
 // Returns the value of the stops, the entries that set it, at the offset,
 // with its first and second derivatives along the path, as [value, d1, d2],
 // or null if none sets it. Between two stops, it follows the cubic with
-// their values and slopes, see StrokeProfileStop#smooth. It wraps around the
+// their values and slopes, see Pen#smooth. It wraps around the
 // end of closed paths, and stays as the nearest stop beyond the ends of open
 // ones. Where a step lies at the offset, `side` picks the side of it:
 function getValue(
@@ -213,65 +207,43 @@ function getValue(
   return null
 }
 
-// Returns the values of the profile at the offset, as an entry:
+// Returns the values that the profile sets, as they are at the offset:
 export function getPenAt(
   { entries, length, closed }: ProfilePart,
   offset: number,
   side: StepSide
-): ProfileEntry {
-  return getPenValues(length, closed, getStops(entries), offset, side)
-}
-
-function getPenValues(
-  length: number,
-  closed: boolean,
-  stops: Record<PenKey, ProfileEntry[]>,
-  offset: number,
-  side: StepSide
-): ProfileEntry {
-  const values: ProfileEntry = { offset }
+): PlainPen {
+  const stops = getStops(entries)
+  const pen: PlainPen = {}
   for (const key of penKeys) {
     const value = getValue(stops[key], key, offset, length, closed, side)
-    values[key] = value?.[0] ?? null
+    if (value) {
+      pen[key] = value[0]
+    }
   }
-  return values
+  return pen
 }
 
 // Returns the entries from one offset to another, relative to the first,
-// wrapping around closed paths. Where the part ends within the path, or
-// meets another one by `hasStart` and `hasEnd`, its values there are added
-// as entries, so that the part keeps them, with the fallbacks for the ones
-// that it doesn't set. These entries are as smooth as a stop there, and
-// otherwise not, so that values in straight lines stay as they are:
+// wrapping around closed paths. Where the part ends within the path, its values
+// there are added as entries, so that the part keeps them. These entries are as
+// smooth as a stop there, and otherwise not, so that values in straight lines
+// stay as they are:
 export function getProfileEntries(
   part: ProfilePart,
   from: number,
-  to: number,
-  {
-    hasStart = part.closed || from > 0,
-    hasEnd = part.closed || to < part.length,
-    fallbacks = {}
-  }: {
-    hasStart?: boolean
-    hasEnd?: boolean
-    fallbacks?: PenFallbacks
-  } = {}
+  to: number
 ): ProfileEntry[] {
   const { entries, length, closed } = part
-  const stops = hasStart || hasEnd ? getStops(entries) : null
+  const hasStart = closed || from > 0
+  const hasEnd = closed || to < length
   const getEnd = (offset: number, side: StepSide) => {
-    const values = setPenFallbacks(
-      getPenValues(length, closed, stops!, offset, side),
-      fallbacks
-    )
-    let stop: ProfileEntry | null = null
-    for (const entry of entries) {
-      if (entry.offset === offset && (side === 'after' || !stop)) {
-        stop = entry
-      }
+    const stops = entries.filter(entry => entry.offset === offset)
+    const stop = side === 'after' ? stops.at(-1) : stops[0]
+    return {
+      ...getPenAt(part, offset, side),
+      smooth: !!stop && stop.smooth !== false
     }
-    values.smooth = !!stop && stop.smooth !== false
-    return values
   }
 
   const result: ProfileEntry[] = []
@@ -300,13 +272,12 @@ export function getProfileEntries(
   return result
 }
 
-// Returns the defaults of the values that any of the runs' profiles sets.
-// Where runs meet, they stand for these values in the ones that don't set
-// them:
-export function getPenFallbacks(runs: ProfileRun[]): PenFallbacks {
-  const fallbacks: PenFallbacks = {}
-  for (const { part } of runs) {
-    for (const entry of part?.entries ?? []) {
+// Returns the defaults of the values that any of the profiles sets. Where paths
+// meet, they stand for these values in the ones that don't set them:
+export function getPenFallbacks(parts: ProfilePart[]): PlainPen {
+  const fallbacks: PlainPen = {}
+  for (const { entries } of parts) {
+    for (const entry of entries) {
       for (const key of penKeys) {
         if (entry[key] != null) {
           fallbacks[key] = penDefaults[key]
@@ -317,16 +288,25 @@ export function getPenFallbacks(runs: ProfileRun[]): PenFallbacks {
   return fallbacks
 }
 
-// Sets the values that the entry doesn't set to the fallbacks, where these
-// have them, and returns it:
-export function setPenFallbacks(
-  entry: ProfileEntry,
-  fallbacks: PenFallbacks
-): ProfileEntry {
-  for (const key of penKeys) {
-    entry[key] ??= fallbacks[key] ?? null
+// Returns the values of the pen that are set, or null if there are none:
+export function getPlainPen(
+  pen: { [key in PenOption]?: unknown } | null | undefined
+): PlainPen | null {
+  let result: Record<string, unknown> | null = null
+  if (pen) {
+    for (const key of penOptions) {
+      if (pen[key] != null) {
+        result ??= {}
+        result[key] = pen[key]
+      }
+    }
   }
-  return entry
+  return result
+}
+
+// Checks whether the pen sets more than how its values ease:
+export function hasPenValues(pen: PlainPen): boolean {
+  return penKeys.some(key => pen[key] != null)
 }
 
 // Returns the entries that set each value:

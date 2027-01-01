@@ -64,8 +64,8 @@ describe('Stroke outline', () => {
       getValues: offset => {
         const slope = offset < 50 ? -0.01 : 0.01
         return {
-          width: [1 - 0.5 * (1 - Math.abs(offset - 50) / 50), slope, 0],
-          aspect: [1, 0, 0],
+          scale: [1 - 0.5 * (1 - Math.abs(offset - 50) / 50), slope, 0],
+          ratio: [1, 0, 0],
           angle: [0, 0, 0]
         }
       }

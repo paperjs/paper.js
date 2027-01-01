@@ -19,6 +19,7 @@ import {
   Group,
   Item,
   Path,
+  Pen,
   Point,
   closePaths,
   compareCurves,
@@ -42,8 +43,12 @@ import {
   getOperands,
   getPathDashes,
   getPathValues,
+  getPenPart,
+  getPlainPen,
+  getProfileEntries,
   getRegion,
   getScope,
+  getSharedPenValue,
   getStrokeOutline,
   isCurveBesideLine,
   isPlainObject,
@@ -54,10 +59,9 @@ import {
   readSvgPath,
   registerClasses,
   reorientPaths,
-  setStrokeProfileRuns,
+  setPenEntries,
   splitBoolean,
   strokeKeys,
-  takeStrokeProfile,
   traceBoolean,
   tracePaths,
   writeSvgPath,
@@ -73,6 +77,8 @@ import type { Graph } from '../boolean/graph.ts'
 import type { CurveValues } from '../values/curve.ts'
 import type { FillRule, RegionValues } from '../values/region.ts'
 import type { DashAlignment, PathValues } from '../values/path.ts'
+import type { PenOption } from '../values/profile.ts'
+import type { PenOwner, PenProps } from './Pen.ts'
 import type { PathOffsetOptions, PathOutlineOptions } from './offset.ts'
 import type { PathSimplifyOptions, PathSmoothOptions } from './smooth.ts'
 import type { ItemProps } from '../item/props.ts'
@@ -121,7 +127,7 @@ export type ArcByArguments =
  * offer standardized methods for drawing and path manipulation, such as
  * {@link Path} and {@link CompoundPath}.
  */
-export abstract class PathItem extends Item {
+export abstract class PathItem extends Item implements PenOwner {
   // By inherited values, see getInheritedKey():
   declare _strokeOutlines:
     | Map<string, { outline: PathItem; matrix: Matrix | null }>
@@ -296,14 +302,95 @@ export abstract class PathItem extends Item {
     }
   }
 
-  // Checks whether the path item draws its stroke as the outline of the stroke
-  // profiles of its paths:
-  abstract _hasStrokeProfile(): boolean
+  /**
+   * {@grouptitle Pen}
+   *
+   * The pen that draws the stroke of the whole path, an ellipse with a scale as
+   * a factor of its {@link Style#strokeWidth}, a ratio and an angle. Without
+   * it, strokes are drawn with a round pen of the stroke width.
+   *
+   * It stands for the pens of all segments, see {@link Segment#pen}. Setting it
+   * removes them, and sets one on the first segment, which draws the whole
+   * path. Setting one of its values does so for this value only. Set it to
+   * `null` to remove them all. Values that segments set differently are
+   * `undefined`. On compound paths, it stands for the pens of all their paths.
+   *
+   * Paths with pens draw their stroke as the area that these sweep, filled with
+   * the stroke color, as {@link #outline()} returns it, and
+   * {@link Item#strokeBounds} and hit-testing measure that area. The children
+   * of compound paths are drawn with the stroke of their parent, each with its
+   * own pens. With {@link Style#strokeScaling} off, the pens keep their size in
+   * the view, as plain strokes do.
+   *
+   * @example {@paperscript}
+   * // A broad nib:
+   * var path = Path.circle([80, 50], 35);
+   * path.strokeColor = 'black';
+   * path.strokeWidth = 15;
+   * path.pen = { ratio: 0.2, angle: -35 };
+   *
+   * // Thicker at the top, still with the same nib:
+   * path.pen.scale = 0.7;
+   * path.segments[1].pen.scale = 1.3;
+   */
+  get pen(): Pen {
+    return new Pen(null, this)
+  }
+
+  set pen(pen: PenProps | null) {
+    for (const path of this._getPaths()) {
+      path._setPen(getPlainPen(pen))
+    }
+  }
+
+  /**
+   * Checks if any segment sets the scale, ratio or angle of a {@link #pen}.
+   *
+   * @return {@true if the path has a pen set}
+   */
+  hasPen(): boolean {
+    return this._getPaths().some(path => path.hasPen())
+  }
+
+  _getPenValue(key: PenOption) {
+    const values = this._getPaths().map(path => {
+      const pens = path._getPens()
+      return getSharedPenValue(
+        key === 'smooth' ? pens : pens.filter(pen => pen[key] != null), key
+      )
+    })
+    // Paths that don't set the value draw the default one, so they differ:
+    const value = values.length ? values[0] : null
+    return values.every(other => other === value) ? value : undefined
+  }
+
+  _setPenValue(key: PenOption, value: unknown) {
+    for (const path of this._getPaths()) {
+      const [first, ...others] = path._segments
+      // Whether the values ease is no keyframe, but belongs to each pen:
+      const isSmooth = key === 'smooth'
+      for (const segment of others) {
+        if (segment.hasPen()) {
+          segment._setPenValue(key, isSmooth ? value : null, null)
+        }
+      }
+      if (!first) {
+        path._setPen(getPlainPen({ ...path._pen, [key]: value }))
+      } else if (!isSmooth || first.hasPen() || !path.hasPen()) {
+        first._setPenValue(key, value, null)
+      }
+    }
+  }
+
+  // Checks whether the stroke is drawn with pens:
+  _hasStrokeProfile(): boolean {
+    return this.hasPen() && !!this.style._getPaint().stroke
+  }
 
   // Returns the outline of the path item's stroke in its own coordinates, with
   // its dashes, outlined in the coordinates of `matrix` when given (see
-  // Style#strokeScaling). With a stroke profile, the stroke is drawn, bound
-  // and hit-tested with it:
+  // Style#strokeScaling). With pens, the stroke is drawn, bound and hit-tested
+  // with it:
   _getStrokeOutline(matrix?: Matrix | null): PathItem {
     const mx = matrix?._orNullIfIdentity()?._shiftless() ?? null
     const key = getInheritedKey(strokeKeys)!
@@ -321,9 +408,9 @@ export abstract class PathItem extends Item {
     return cached.outline
   }
 
-  // Path items with a stroke profile draw their stroke as its outline, filled
-  // with the stroke color, after their effects. Compound paths draw the
-  // strokes of their children as one:
+  // Path items with pens draw their stroke as its outline, filled with the
+  // stroke color, after their effects. Compound paths draw the strokes of their
+  // children as one:
   _hasEffects(): boolean {
     return (
       super._hasEffects() ||
@@ -902,8 +989,7 @@ export abstract class PathItem extends Item {
    * Interpolates between the two specified path items and uses the result
    * as the geometry for this path item. The number of children and
    * segments in the two paths involved in the operation should be the same.
-   * The stroke profiles of the paths are blended too, see
-   * {@link Path#strokeProfile}.
+   * The pens of their segments are blended too, see {@link Segment#pen}.
    *
    * @param from the path item defining the geometry when `factor`
    *     is `0`
@@ -1732,11 +1818,8 @@ export abstract class PathItem extends Item {
       this.children = paths
       return this
     } else if (length === 1 && this instanceof Path) {
-      // With the stroke profile as traced, by its offsets:
-      const { entries } = takeStrokeProfile(paths[0])
       this.closed = true
       this.segments = paths[0].removeSegments()
-      this.strokeProfile = entries
       return this
     } else {
       // Create a new compound-path, see if we can reduce it, and replace
@@ -1826,11 +1909,11 @@ export abstract class PathItem extends Item {
    * Dashed strokes are outlined as their dashes, each with the stroke's
    * caps, as the canvas draws them, see {@link #dash(options)}.
    *
-   * Paths with a {@link Path#strokeProfile} are outlined as the area
-   * that its pens sweep. Their round joins and caps are the pens
-   * themselves, and their other joins and caps connect the points where
-   * the pens touch the sides of the stroke. Steps in the profile end
-   * the parts of the stroke straight across, as butt caps do.
+   * Paths with a {@link #pen} are outlined as the area that it sweeps. Their
+   * round joins and caps are the pens themselves, and their other joins and
+   * caps connect the points where the pens touch the sides of the stroke. Where
+   * the pen changes at once, the parts of the stroke end straight across, as
+   * butt caps do.
    *
    * @option [options.width=this.strokeWidth] {Number} the width of the
    *     stroke
@@ -1874,9 +1957,9 @@ export abstract class PathItem extends Item {
    * returns them as a new group of open paths with the path item's style,
    * without its dash pattern. The pattern starts over on each path of a
    * compound path, a dash that runs through the start of a closed path is
-   * one dash, as the canvas joins it there, and the dashes keep the parts
-   * of the paths' stroke profiles. As with
-   * the boolean operations, the path item's matrix is applied first.
+   * one dash, as the canvas joins it there, and the dashes keep the paths'
+   * pens. As with the boolean operations, the path item's matrix is applied
+   * first.
    *
    * @option [options.dashArray=this.dashArray] {Number[]} the lengths of
    *     the dashes and the gaps between them
@@ -2005,7 +2088,7 @@ export function interpolateParts<
 
 // Returns the dashes of the paths as open paths, see getPathDashes(), or the
 // paths themselves if the pattern leaves them as they are. The dashes keep
-// the parts of the stroke profiles of their paths:
+// the pens of their paths:
 function getDashes(
   paths: Path[],
   dashArray: readonly number[],
@@ -2017,13 +2100,11 @@ function getDashes(
       getPathValues(path), dashArray, dashOffset, dashAlignment
     )
     if (!dashes) return path
-    const profile = path._strokeProfile && takeStrokeProfile(path)
+    const part = path.hasPen() ? getPenPart(path) : null
     return dashes.map(({ path: { segments }, from, to }) => {
       const dash = new Path({ segments, insert: false })
-      if (profile) {
-        setStrokeProfileRuns(dash, [
-          { part: profile, start: from, length: to - from }
-        ])
+      if (part) {
+        setPenEntries(dash, getProfileEntries(part, from, to))
       }
       return dash
     })

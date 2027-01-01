@@ -36,10 +36,45 @@ export function createPath(paper, entry, style) {
     insert: false
   })
   path.set(style)
-  if (entry.strokeProfile) {
-    path.strokeProfile = entry.strokeProfile
+  if (entry.stops) {
+    setStops(path, entry.stops)
   }
   return path
+}
+
+// Sets the pens of the path from stops anywhere along it, by their offsets,
+// dividing its curves where there is no segment. The first and the last of
+// several stops at one place make a step. They ease unless `smooth` is false:
+export function setStops(path, stops) {
+  const { length, closed } = path
+  const sorted = stops
+    .map(({ offset, smooth = true, ...pen }) => ({
+      offset: closed
+        ? length && offset % length
+        : Math.min(Math.max(offset, 0), length),
+      pen: { ...pen, smooth }
+    }))
+    .sort((stop1, stop2) => stop1.offset - stop2.offset)
+  path.pen = null
+  for (const { offset, pen } of sorted) {
+    // Dividing changes the length in the last digits:
+    const location = path.getLocationAt(Math.min(offset, path.length))
+    const isAtSegment = location?.point.isClose(location.segment.point, 1e-7)
+    const segment = location
+      ? !isAtSegment && path.divideAt(location) || location.segment
+      : path.firstSegment
+    segment[segment.hasPen() ? 'penOut' : 'pen'] = pen
+  }
+}
+
+// Returns the offsets of the pens of the path, twice at steps:
+function getPenOffsets(path) {
+  return path.segments
+    .filter(segment => segment.hasPen())
+    .flatMap(({ location, penIn, penOut }) => {
+      const offset = location?.offset ?? 0
+      return penIn.equals(penOut) ? [offset] : [offset, offset]
+    })
 }
 
 // Outlines the path's stroke, and adds the problems of outlines of all kinds
@@ -56,17 +91,17 @@ function getOutline(path, problems) {
   // without width on either side of their stops. Steps at the start of open
   // paths and on dots only have the side after them:
   if (outline.isEmpty()) {
-    const { strokeProfile, length, closed } = path
+    const { length, closed } = path
     const hasWidth = offset => (
-      path.getStrokeProfileAt(
+      path.getPenAt(
         offset < 0 ? (closed ? offset + length : 0) : offset
-      ).width > 0
+      )?.scale > 0
     )
     if (
       (
-        !strokeProfile ||
-        strokeProfile.some(
-          ({ offset }) => hasWidth(offset) || hasWidth(offset - length * 1e-9)
+        !path.hasPen() ||
+        getPenOffsets(path).some(
+          offset => hasWidth(offset) || hasWidth(offset - length * 1e-9)
         )
       ) &&
       (length || !closed && path.strokeCap !== 'butt')
@@ -316,8 +351,8 @@ export function checkProfileOutline(paper, path) {
   const radius = path.strokeWidth / 2
   const { curves, length, closed } = path
   const getPen = offset => {
-    const { width, aspect, angle } = path.getStrokeProfileAt(offset)
-    const a = radius * width
+    const { scale, ratio, angle } = path.getPenAt(offset)
+    const a = radius * scale
     // Where a curve starts, the pens before it turn with the curve that ends
     // there:
     const { curve, time } = path.getLocationAt(offset) ?? {}
@@ -328,9 +363,9 @@ export function checkProfileOutline(paper, path) {
       tangent,
       tangentBefore: (!time && curve?.previous?.getTangentAtTime(1)) || tangent,
       a,
-      b: a * aspect,
+      b: a * ratio,
       angle,
-      size: Math.max(a, a * aspect)
+      size: Math.max(a, a * ratio)
     }
   }
   // The outline fits the sides within the tolerance of the stroke's width at
@@ -346,7 +381,7 @@ export function checkProfileOutline(paper, path) {
   // The pens along each curve, and on both sides of each stop, as close
   // together as the gaps between them stay within the tolerance, by how far
   // the points on their edges move from one to the next:
-  const stopOffsets = path.strokeProfile.map(stop => stop.offset)
+  const stopOffsets = getPenOffsets(path)
   const steps = stopOffsets.filter(
     (offset, i) => stopOffsets.indexOf(offset) !== i
   )

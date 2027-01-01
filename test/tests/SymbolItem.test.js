@@ -510,12 +510,11 @@ describe('Symbol & Placed Symbol', () => {
 
   const createProfiled = props =>
     new Path({
-      segments: [[0, 0], [80, 0]],
-      strokeColor: 'black',
-      strokeProfile: [
-        { offset: 0, width: 0.5 },
-        { offset: 80, width: 2 }
+      segments: [
+        { point: [0, 0], pen: { scale: 0.5 } },
+        { point: [80, 0], pen: { scale: 2 } }
       ],
+      strokeColor: 'black',
       ...props
     })
 
@@ -533,7 +532,13 @@ describe('Symbol & Placed Symbol', () => {
   // A pentagram, of which the fill rule decides whether its center is filled:
   const createPentagram = props =>
     createProfiled({
-      segments: [[0, -40], [24, 32], [-38, -12], [38, -12], [-24, 32]],
+      segments: [
+        { point: [0, -40], pen: { scale: 0.5 } },
+        [24, 32],
+        { point: [-38, -12], pen: { scale: 2 } },
+        [38, -12],
+        [-24, 32]
+      ],
       closed: true,
       strokeWidth: 6,
       strokeAlignment: 'inside',
@@ -573,7 +578,7 @@ describe('Symbol & Placed Symbol', () => {
     }
     equals([isHit(4, 15), isHit(40, 15), isHit(4, 15)], [false, true, false])
     // Changes of the content clear what is kept for all placements:
-    inner.item.strokeProfile = null
+    inner.item.pen = null
     equals(isHit(40, 19), true)
   })
 

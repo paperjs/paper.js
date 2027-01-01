@@ -178,7 +178,7 @@ describe('SvgRenderer', () => {
     check('at first')
     compoundPath.lastChild.translate(0, 20)
     check('moved')
-    compoundPath.firstChild.strokeProfile = [{ offset: 0, width: 2 }]
+    compoundPath.firstChild.pen = { scale: 2 }
     check('with a stroke profile')
     compoundPath.lastChild.translate(0, 20)
     check('moved with a stroke profile')

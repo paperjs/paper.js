@@ -11,7 +11,7 @@
  */
 
 // The areas that the pens of stroke profiles sweep: the ellipses that change
-// along curves between the stops, see Path#strokeProfile. The sides of the
+// along curves between the stops, see Pen. The sides of the
 // stroke lie where the moving pen touches the edge of the area, which we find
 // exactly at each time on the curves, and fit with cubics. Where the pens
 // change abruptly or the sides end, at stops, steps, corners and reversals,

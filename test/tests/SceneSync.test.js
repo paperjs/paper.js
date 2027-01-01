@@ -1381,16 +1381,12 @@ describe('SceneSync', () => {
     onTestFinished(() => viewEffect.remove())
     const effectPath = new Path({
       segments: [
-        [0, 0],
-        [200, 0]
+        { point: [0, 0], pen: { scale: 0.5 } },
+        { point: [200, 0], pen: { scale: 2 } }
       ],
       strokeColor: 'black',
       strokeWidth: 10,
-      strokeScaling: false,
-      strokeProfile: [
-        { offset: 0, width: 0.5, smooth: false },
-        { offset: 200, width: 2, smooth: false }
-      ]
+      strokeScaling: false
     })
     effectPath.addEffect({ type: 'test-view-effect' })
     sync.sync(paper.project, 1, null, paper.view.matrix)

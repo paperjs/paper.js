@@ -124,7 +124,7 @@ const contentFields: [Function, string[]][] = [
     Path,
     [
       '_segments', '_closed', '_version', '_curves', '_segmentSelection',
-      '_strokeProfile'
+      '_pen'
     ]
   ],
   [Group, ['_isolated', '_buffered']],
@@ -155,7 +155,7 @@ const pixelFields = ['_image', '_canvas', '_context']
 // What items keep that is computed from their content:
 const cacheFields = [
   '_length', '_area', '_outline', '_outlines', '_strokeOutlines',
-  '_alignedDashes'
+  '_alignedDashes', '_hasPens'
 ]
 // The host boxes per item: bounds, strokeBounds and handleBounds.
 const boxSize = 12

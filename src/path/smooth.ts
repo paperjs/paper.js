@@ -15,6 +15,7 @@ import {
   Segment,
   fitRange,
   getSegmentValues,
+  keepPens,
   smoothSegments
 } from '../internal.ts'
 import type { Path } from './Path.ts'
@@ -57,22 +58,26 @@ export function simplifyPath(
     )
     const first = segments[from < 0 ? from + length : from]
     const last = segments[to]
+    const setPens = path.hasPen()
+      ? keepPens(path, from, to, tolerance)
+      : null
     if (loop || !first.previous && !last.next) {
       path.segments = created
     } else {
       const { fullySelected } = path
       if (from < 0) {
-        path.removeSegments(from + length)
-        path.removeSegments(0, to + 1)
+        path._removeSegments(from + length)
+        path._removeSegments(0, to + 1)
         path.addSegments(created)
       } else {
-        path.removeSegments(from, to + 1)
+        path._removeSegments(from, to + 1)
         path.insertSegments(from, created)
       }
       if (fullySelected) {
         path.fullySelected = true
       }
     }
+    setPens?.(created)
     return true
   }
   return false

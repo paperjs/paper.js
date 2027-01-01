@@ -3441,18 +3441,16 @@ describe('Path Boolean Operations', () => {
 
     // Creates paths that overlap in the project, either all in the layer or
     // each in a group of its own that keeps a matrix, or in two:
-    const createPaths = (grouped, hasProfiles) => {
+    const createPaths = (grouped, hasPens) => {
       const paths = [
         Path.circle([100, 100], 60),
         Path.circle([150, 100], 60),
         Path.rectangle([90, 110], [60, 90])
       ]
-      if (hasProfiles) {
+      if (hasPens) {
         for (const path of paths) {
-          path.strokeProfile = [
-            { offset: 0, width: 0.5 },
-            { offset: path.length / 2, width: 2 }
-          ]
+          path.segments[0].pen = { scale: 0.5 }
+          path.segments[2].pen = { scale: 2 }
         }
       }
       if (grouped) {
@@ -3478,21 +3476,21 @@ describe('Path Boolean Operations', () => {
     const measure = (result, path) => {
       result.transform(path.parent.globalMatrix)
       const widths = (result.children ?? [result])
-        .flatMap(({ strokeProfile }) => strokeProfile ?? [])
-        .map(stop => stop.width)
+        .flatMap(({ segments }) => segments)
+        .flatMap(({ penIn, penOut }) => [penIn.scale, penOut.scale])
         .sort()
       return [Math.abs(result.area), result.bounds, widths]
     }
 
-    for (const hasProfiles of [false, true]) {
+    for (const hasPens of [false, true]) {
       for (const options of [noInsert, { insert: false, trace: false }]) {
         const suffix = (
-          (hasProfiles ? ', with stroke profiles' : '') +
+          (hasPens ? ', with pens' : '') +
           (options.trace === false ? ', without tracing' : '')
         )
         test(`operations give the same as without groups${suffix}`, () => {
-          const plain = createPaths(false, hasProfiles)
-          const grouped = createPaths(true, hasProfiles)
+          const plain = createPaths(false, hasPens)
+          const grouped = createPaths(true, hasPens)
           for (const operation of [
             'unite', 'intersect', 'subtract', 'exclude', 'divide'
           ]) {

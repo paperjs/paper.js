@@ -128,7 +128,7 @@ function createEntry() {
 
 // A stroke profile with stops anywhere, at curve joints and at the ends, some
 // of them steps, and with pens that are flat and turn:
-function createProfile(entry) {
+function createStops(entry) {
   const path = createPath(paper, entry, entry.style)
   const { length } = path
   const offsets = path.segments.map(segment => segment.location.offset)
@@ -143,9 +143,9 @@ function createProfile(entry) {
         : kind < 0.4
           ? pick(offsets)
           : round(random() * length)
-    const stop = { offset, width: round(pick([0.05, 0.3, 1, 2.5]) * random()) }
+    const stop = { offset, scale: round(pick([0.05, 0.3, 1, 2.5]) * random()) }
     if (random() < 0.5) {
-      stop.aspect = round(0.05 + random() * 1.5)
+      stop.ratio = round(0.05 + random() * 1.5)
     }
     if (random() < 0.5) {
       stop.angle = round((random() - 0.5) * 720)
@@ -160,7 +160,7 @@ function createProfile(entry) {
 
 function checkEntry(entry) {
   const path = createPath(paper, entry, entry.style)
-  return path.strokeProfile
+  return path.hasPen()
     ? checkProfileOutline(paper, path)
     : checkOutline(paper, path)
 }
@@ -204,12 +204,12 @@ async function shrink(entry) {
     if (entry.closed) {
       candidates.push({ ...entry, closed: false })
     }
-    const { strokeProfile } = entry
-    if (strokeProfile?.length > 1) {
-      for (let i = 0; i < strokeProfile.length; i++) {
+    const { stops } = entry
+    if (stops?.length > 1) {
+      for (let i = 0; i < stops.length; i++) {
         candidates.push({
           ...entry,
-          strokeProfile: strokeProfile.filter((_, j) => j !== i)
+          stops: stops.filter((_, j) => j !== i)
         })
       }
     }
@@ -238,7 +238,7 @@ if (isMainThread) {
   for (let i = 0; i < count; i++) {
     const entry = createEntry()
     if (hasProfiles) {
-      entry.strokeProfile = createProfile(entry)
+      entry.stops = createStops(entry)
     }
     if ((await check(entry)).length) {
       const small = await shrink(entry)
@@ -254,7 +254,7 @@ if (isMainThread) {
         segments: path.segments,
         closed: path.closed,
         ...style,
-        ...(path.strokeProfile && { strokeProfile: path.strokeProfile })
+        ...(path.stops && { stops: path.stops })
       })
     )
   }
