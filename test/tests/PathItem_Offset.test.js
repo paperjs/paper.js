@@ -422,6 +422,67 @@ describe('PathItem#offset() and #outline()', () => {
     }
   })
 
+  test('Pens at corners keep their bevel and miter joins', () => {
+    // A pen that is widest at the corner, whose whole circle would reach 20
+    // above it:
+    const getTop = strokeJoin => {
+      const path = new Path({
+        segments: [[0, 100], [100, 0], [200, 100]],
+        strokeWidth: 20,
+        strokeJoin,
+        insert: false
+      })
+      path.penProfile = [
+        { index: 0, scale: 1 },
+        { index: 1, scale: 2 },
+        { index: 2, scale: 1 }
+      ]
+      return path.outline({ insert: false }).bounds.top
+    }
+    equals(getTop('round'), -20, null, { tolerance: 0.01 })
+    equals(getTop('bevel') > -16, true, 'bevel')
+    equals(getTop('miter') < -25, true, 'miter')
+  })
+
+  test('Pens that grow faster than they move keep their widest place', () => {
+    // A dot on a thin line, between segments and at one:
+    for (const segments of [
+      [[0, 0], [100, 0]],
+      [[0, 0], [50, 0], [100, 0]]
+    ]) {
+      const path = new Path({ segments, strokeWidth: 20, insert: false })
+      path.penProfile = [[0, 0.2], [47, 0.2], [50, 2], [53, 0.2], [100, 0.2]]
+        .map(([offset, scale]) => ({ offset, scale, smooth: false }))
+      equals(path.outline({ insert: false }).bounds.height, 40, null, {
+        tolerance: 0.01
+      })
+    }
+  })
+
+  test('Steps at the start of closed paths end straight across', () => {
+    const circle = Path.circle({
+      center: [0, 0],
+      radius: 100,
+      strokeWidth: 10,
+      insert: false
+    })
+    const { point } = circle.firstSegment
+    const tangent = circle.getTangentAt(0)
+    circle.penProfile = [
+      { offset: 0, scale: 1 },
+      { offset: 0, scale: 3 },
+      { index: 2, scale: 1 }
+    ]
+    const outline = circle.outline({ insert: false })
+    // 12 beside the path, within the wide pen only, right after and before it:
+    const [after, before] = [1, -1].map(factor => {
+      const near = circle.getNearestPoint(point.add(tangent.multiply(factor)))
+      return near.multiply(1.12)
+    })
+    equals(outline.contains(after), true, 'after the step')
+    equals(outline.contains(before), false, 'before the step')
+  })
+
   test('Stops within rounding of the end of a path are at its end', () => {
     const getArea = offset =>
       outline(
