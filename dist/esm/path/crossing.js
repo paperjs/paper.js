@@ -48,8 +48,8 @@ export function isCrossing(location) {
     const curve2 = intersection.curve;
     const c1 = getPlacedCurve(t1 < tMin ? curve1.previous : curve1);
     const c2 = getPlacedCurve(t1 > tMax ? curve1.next : curve1);
-    const c3 = getPlacedCurve(t2 < tMin ? curve2.previous : curve2);
-    const c4 = getPlacedCurve(t2 > tMax ? curve2.next : curve2);
+    const c3 = getPlacedCurve(t2 < tMin ? curve2.previous : curve2, curve1);
+    const c4 = getPlacedCurve(t2 > tMax ? curve2.next : curve2, curve1);
     if (!c1 || !c2 || !c3 || !c4)
         return false;
     // Calculate unambiguous angles for all 4 tangents at the intersection:
@@ -110,15 +110,20 @@ export function isCrossing(location) {
         : (isInRange(a3, a1, a2) !== isInRange(a4, a1, a2)) &&
             (isInRange(a3, a2, a1) !== isInRange(a4, a2, a1));
 }
-// Returns the curve in the coordinates of the parent of its path item, where
-// the curves of intersections meet: the curve itself, unless its path or the
-// compound path around it keeps a matrix.
-export function getPlacedCurve(curve) {
+// Returns the curve in the coordinates of the parent of its path item, or of
+// that of the other curve if there is one, where the curves of intersections
+// meet: the curve itself, unless there are matrices to apply.
+export function getPlacedCurve(curve, other) {
+    const getItem = (path) => {
+        const parent = path?._parent;
+        return parent instanceof CompoundPath ? parent : (path ?? null);
+    };
     const path = curve?._path;
-    const parent = path?._parent;
-    const item = parent instanceof CompoundPath ? parent : path;
+    const item = getItem(path);
+    const otherItem = getItem(other?._path);
+    const itemMatrix = otherItem ? item?._getMatrixIn(otherItem) : item?._matrix;
     const matrix = (path &&
-        item?._getChildMatrix(path, item._matrix)?._orNullIfIdentity());
+        item?._getChildMatrix(path, itemMatrix)?._orNullIfIdentity());
     return curve && matrix
         ? new Curve(getCurveValues(curve._segment1, curve._segment2, matrix))
         : curve;

@@ -151,6 +151,10 @@ export declare abstract class PathItem extends Item {
      * of {@link CurveLocation} objects. {@link CompoundPath} items are also
      * supported.
      *
+     * The paths are intersected as they appear in the project, also if their
+     * parents are transformed. Paths without a parent are taken in the
+     * coordinates of the other path's parent.
+     *
      * @param path the other item to find the intersections with
      * @param include a callback function that can be used to
      *     filter out undesired locations right while they are collected. When
@@ -1023,6 +1027,11 @@ export declare abstract class PathItem extends Item {
      * and returns the result as a new path item. With an array of paths,
      * the result covers the areas inside any of them or this path. Each
      * path keeps its own fill rule.
+     *
+     * As in all boolean operations, the paths are combined as they appear in
+     * the project, also if their parents are transformed, and the result is in
+     * the coordinates of this path's parent. Paths without a parent are taken
+     * in the coordinates of the first path that has one.
      *
      * @option [options.insert=settings.insertItems] {Boolean} whether the
      *     resulting item should be inserted into the scene graph. It is placed

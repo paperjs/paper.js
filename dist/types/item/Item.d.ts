@@ -588,6 +588,8 @@ export declare class Item extends Emitter {
      */
     get globalMatrix(): Matrix;
     _getGlobalMatrix(): Matrix;
+    _getMatrixFrom(item: Item): Matrix | null;
+    _getMatrixIn(item: Item): Matrix;
     /**
      * The item's global matrix in relation to the view coordinate space. This
      * means that the view's transformations resulting from zooming and panning
@@ -1048,6 +1050,10 @@ export declare class Item extends Emitter {
      * {@link Rectangle#intersects(rect)} does for rectangles. Items other than
      * paths and shapes are checked through their bounds. To only check whether
      * outlines cross, use {@link PathItem#getIntersections(path)}.
+     *
+     * The items are compared as they appear in the project, also if their parents
+     * are transformed. Items without a parent are taken in the coordinates of the
+     * other item's parent.
      *
      * @param item the item to check against
      * @return {@true if the items overlap}

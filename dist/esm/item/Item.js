@@ -923,6 +923,24 @@ export class Item extends Emitter {
         }
         return matrix;
     }
+    // Returns the matrix from the coordinates of the other item's parent to those
+    // of this item's parent, or null if they are the same. Without a parent, an
+    // item has no place of its own, and is taken in the other's coordinates. So
+    // are both if nothing can be converted to those of this item's parent:
+    _getMatrixFrom(item) {
+        const parent1 = this._parent;
+        const parent2 = item._parent;
+        const matrix1 = parent1 !== parent2 && parent1?._getGlobalMatrix();
+        const matrix2 = matrix1 && parent2?._getGlobalMatrix();
+        return matrix2 && !matrix1.equals(matrix2)
+            ? (matrix1.inverted()?.append(matrix2) ?? null)
+            : null;
+    }
+    // Returns the item's matrix in the coordinates of the other item's parent:
+    _getMatrixIn(item) {
+        const matrix = this._matrix;
+        return item._getMatrixFrom(this)?.append(matrix) ?? matrix;
+    }
     /**
      * The item's global matrix in relation to the view coordinate space. This
      * means that the view's transformations resulting from zooming and panning
@@ -1699,6 +1717,10 @@ export class Item extends Emitter {
      * {@link Rectangle#intersects(rect)} does for rectangles. Items other than
      * paths and shapes are checked through their bounds. To only check whether
      * outlines cross, use {@link PathItem#getIntersections(path)}.
+     *
+     * The items are compared as they appear in the project, also if their parents
+     * are transformed. Items without a parent are taken in the coordinates of the
+     * other item's parent.
      *
      * @param item the item to check against
      * @return {@true if the items overlap}

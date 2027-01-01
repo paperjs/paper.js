@@ -11,7 +11,7 @@ export type BooleanOptions = {
 export declare function getLocalCopy(item: PathItem): PathItem;
 export declare function getAppliedCopy(item: PathItem, options?: {
     simplify?: boolean;
-}): PathItem;
+}, target?: PathItem): PathItem;
 export declare function closePaths<T extends PathItem>(item: T): T;
 export declare function tracePaths(operands: PathItem[], operator: Operator): Path[];
 export declare function createResult(paths: PathItem[], reduceOptions: {

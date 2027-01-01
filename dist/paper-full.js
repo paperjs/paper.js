@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 19:31:50 2027 +0100
+ * Date: Fri Jan 1 19:37:13 2027 +0100
  *
  ***
  *
@@ -13427,6 +13427,17 @@ var paper = (function() {
 			}
 			return matrix;
 		}
+		_getMatrixFrom(item) {
+			const parent1 = this._parent;
+			const parent2 = item._parent;
+			const matrix1 = parent1 !== parent2 && parent1?._getGlobalMatrix();
+			const matrix2 = matrix1 && parent2?._getGlobalMatrix();
+			return matrix2 && !matrix1.equals(matrix2) ? matrix1.inverted()?.append(matrix2) ?? null : null;
+		}
+		_getMatrixIn(item) {
+			const matrix = this._matrix;
+			return item._getMatrixFrom(this)?.append(matrix) ?? matrix;
+		}
 		/**
 		* The item's global matrix in relation to the view coordinate space. This
 		* means that the view's transformations resulting from zooming and panning
@@ -14067,6 +14078,10 @@ var paper = (function() {
 		* {@link Rectangle#intersects(rect)} does for rectangles. Items other than
 		* paths and shapes are checked through their bounds. To only check whether
 		* outlines cross, use {@link PathItem#getIntersections(path)}.
+		*
+		* The items are compared as they appear in the project, also if their parents
+		* are transformed. Items without a parent are taken in the coordinates of the
+		* other item's parent.
 		*
 		* @param item the item to check against
 		* @return {@true if the items overlap}
@@ -18789,7 +18804,7 @@ var paper = (function() {
 		const path1 = item1._asPathItem();
 		const path2 = item2._asPathItem();
 		const matrix1 = path1._matrix;
-		const matrix2 = matrix ?? path2._matrix;
+		const matrix2 = matrix ?? item2._getMatrixIn(item1);
 		function contains(path, matrix, other, otherMatrix) {
 			for (const child of path._getPaths()) {
 				const segment = child._segments[0];
@@ -18798,7 +18813,7 @@ var paper = (function() {
 			}
 			return false;
 		}
-		return getPathIntersections(path1, path2, null, matrix, true).length > 0 || contains(path2, matrix2, path1, matrix1) || contains(path1, matrix1, path2, matrix2);
+		return getPathIntersections(path1, path2, null, matrix2, true).length > 0 || contains(path2, matrix2, path1, matrix1) || contains(path1, matrix1, path2, matrix2);
 	}
 
 //#endregion
@@ -20771,7 +20786,7 @@ var paper = (function() {
 			const intersection = this._intersection;
 			if (intersection) {
 				const curve1 = getPlacedCurve(this.curve);
-				const curve2 = getPlacedCurve(intersection.curve);
+				const curve2 = getPlacedCurve(intersection.curve, this.curve);
 				const tangent1 = getCurveTangent(curve1.values, this.time);
 				const tangent2 = getCurveTangent(curve2.values, intersection.time);
 				return tangent1.isCollinear(tangent2) && !(curve1.isStraight() && curve2.isStraight() && curve1.line.intersect(curve2.line));
@@ -22075,6 +22090,10 @@ var paper = (function() {
 		* of {@link CurveLocation} objects. {@link CompoundPath} items are also
 		* supported.
 		*
+		* The paths are intersected as they appear in the project, also if their
+		* parents are transformed. Paths without a parent are taken in the
+		* coordinates of the other path's parent.
+		*
 		* @param path the other item to find the intersections with
 		* @param include a callback function that can be used to
 		*     filter out undesired locations right while they are collected. When
@@ -22826,6 +22845,11 @@ var paper = (function() {
 		* the result covers the areas inside any of them or this path. Each
 		* path keeps its own fill rule.
 		*
+		* As in all boolean operations, the paths are combined as they appear in
+		* the project, also if their parents are transformed, and the result is in
+		* the coordinates of this path's parent. Paths without a parent are taken
+		* in the coordinates of the first path that has one.
+		*
 		* @option [options.insert=settings.insertItems] {Boolean} whether the
 		*     resulting item should be inserted into the scene graph. It is placed
 		*     in the parent of this path, right above the topmost of the involved
@@ -23205,7 +23229,7 @@ var paper = (function() {
 	function getPathIntersections(path1, path2, include, matrix, returnFirst) {
 		const self = !path2 || path1 === path2;
 		const matrix1 = path1._matrix._orNullIfIdentity();
-		const matrix2 = self ? matrix1 : (matrix ?? path2._matrix)._orNullIfIdentity();
+		const matrix2 = self ? matrix1 : (matrix ?? path2._getMatrixIn(path1))._orNullIfIdentity();
 		if (!self) {
 			const bounds1 = path1.getBounds(matrix1);
 			const bounds2 = path2.getBounds(matrix2);
@@ -25167,9 +25191,9 @@ var paper = (function() {
 		});
 		return copy.reduce();
 	}
-	function getAppliedCopy(item, options) {
+	function getAppliedCopy(item, options, target) {
 		const copy = item.clone({ insert: false }).reduce(options);
-		return transformItem(copy, null, {
+		return transformItem(copy, target?._getMatrixFrom(item) ?? null, {
 			recursively: true,
 			setApplyMatrix: true
 		});
@@ -25246,30 +25270,33 @@ var paper = (function() {
 		if (operation === "exclude" && Array.isArray(path2) && path2.length > 1) {
 			const compound = new CompoundPath(Item.NO_INSERT);
 			compound.fillRule = "evenodd";
-			for (const item of [path1, ...path2]) compound.addChildren(tracePaths([getOperand(item)], booleanOperators.unite));
+			const items = [path1, ...path2];
+			const target = getTarget(items);
+			for (const item of items) compound.addChildren(tracePaths([getOperand(item, target)], booleanOperators.unite));
 			paths = tracePaths([compound], booleanOperators.unite);
 		} else {
-			const operand2 = combinePaths(path2, operation);
+			const operand2 = combinePaths(path1, path2, operation);
 			paths = tracePaths(getOperands(path1, operand2), booleanOperators[operand2 ? operation : "unite"]);
 		}
 		return createResult(paths, { simplify: true }, path1, path2, options);
 	}
-	function combinePaths(paths, operation) {
+	function combinePaths(item, paths, operation) {
 		const list = [paths ?? []].flat();
 		const { booleanOperators, combineBalanced, traceRegions, uniteRegions } = getFeature("boolean");
-		const getOperandRegion = (path) => getRegion(getOperand(path));
+		const target = getTarget([item, ...list]);
+		const getOperandRegion = (path) => getRegion(getOperand(path, target));
 		const isUnite = operation === "unite" || operation === "subtract";
 		const combination = isUnite ? "unite" : "intersect";
-		return list.length < 2 ? list[0] ?? null : list.some((item) => item._getPaths().some((path) => path._strokeProfile)) ? combineBalanced(list, (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : void 0) : createPathItem(isUnite ? uniteRegions(list.map(getOperandRegion)) : combineBalanced(list.map(getOperandRegion), (region1, region2) => traceRegions(region1, region2, booleanOperators.intersect)));
+		return list.length < 2 ? list[0] ?? null : list.some((item) => item._getPaths().some((path) => path._strokeProfile)) ? combineBalanced(list.map((path) => target._getMatrixFrom(path) ? getAppliedCopy(path, {}, target) : path), (path1, path2) => traceBoolean(path1, path2, combination, { insert: false }), isUnite ? (path) => path.bounds : void 0) : createPathItem(isUnite ? uniteRegions(list.map(getOperandRegion)) : combineBalanced(list.map(getOperandRegion), (region1, region2) => traceRegions(region1, region2, booleanOperators.intersect)));
 	}
 	function splitBoolean(path1, path2, operation, options) {
 		const operand1 = getAppliedCopy(path1, { simplify: true });
-		const operand2 = combinePaths(path2, operation);
+		const operand2 = combinePaths(path1, path2, operation);
 		const sources = operand1._getPaths();
 		const parts = {};
 		const paths = [];
 		const { splitGraph } = getFeature("boolean");
-		const pieces = splitGraph(getRegion(operand1).paths, operand2 ? getRegion(getAppliedCopy(operand2, { simplify: true })) : {
+		const pieces = splitGraph(getRegion(operand1).paths, operand2 ? getRegion(getAppliedCopy(operand2, { simplify: true }, path1)) : {
 			fillRule: "nonzero",
 			paths: []
 		});
@@ -25327,10 +25354,13 @@ var paper = (function() {
 		} else return paths;
 	}
 	function getOperands(path1, path2) {
-		return path2 ? [getOperand(path1), getOperand(path2)] : [getOperand(path1)];
+		return path2 ? [getOperand(path1), getOperand(path2, path1)] : [getOperand(path1)];
 	}
-	function getOperand(item) {
-		return closePaths(getAppliedCopy(item, { simplify: true }));
+	function getOperand(item, target) {
+		return closePaths(getAppliedCopy(item, { simplify: true }, target));
+	}
+	function getTarget(items) {
+		return items.find((item) => item._parent) ?? items[0];
 	}
 
 //#endregion
@@ -26235,8 +26265,8 @@ var paper = (function() {
 		const curve2 = intersection.curve;
 		const c1 = getPlacedCurve(t1 < tMin ? curve1.previous : curve1);
 		const c2 = getPlacedCurve(t1 > tMax ? curve1.next : curve1);
-		const c3 = getPlacedCurve(t2 < tMin ? curve2.previous : curve2);
-		const c4 = getPlacedCurve(t2 > tMax ? curve2.next : curve2);
+		const c3 = getPlacedCurve(t2 < tMin ? curve2.previous : curve2, curve1);
+		const c4 = getPlacedCurve(t2 > tMax ? curve2.next : curve2, curve1);
 		if (!c1 || !c2 || !c3 || !c4) return false;
 		const offsets = [];
 		function addOffsets(curve, end) {
@@ -26269,11 +26299,16 @@ var paper = (function() {
 		const a4 = v4.angle;
 		return t1Inside ? isInRange(a1, a3, a4) !== isInRange(a2, a3, a4) && isInRange(a1, a4, a3) !== isInRange(a2, a4, a3) : isInRange(a3, a1, a2) !== isInRange(a4, a1, a2) && isInRange(a3, a2, a1) !== isInRange(a4, a2, a1);
 	}
-	function getPlacedCurve(curve) {
+	function getPlacedCurve(curve, other) {
+		const getItem = (path) => {
+			const parent = path?._parent;
+			return parent instanceof CompoundPath ? parent : path ?? null;
+		};
 		const path = curve?._path;
-		const parent = path?._parent;
-		const item = parent instanceof CompoundPath ? parent : path;
-		const matrix = path && item?._getChildMatrix(path, item._matrix)?._orNullIfIdentity();
+		const item = getItem(path);
+		const otherItem = getItem(other?._path);
+		const itemMatrix = otherItem ? item?._getMatrixIn(otherItem) : item?._matrix;
+		const matrix = path && item?._getChildMatrix(path, itemMatrix)?._orNullIfIdentity();
 		return curve && matrix ? new Curve(getCurveValues(curve._segment1, curve._segment2, matrix)) : curve;
 	}
 

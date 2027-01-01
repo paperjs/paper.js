@@ -300,6 +300,12 @@ let cap: StrokeCap = path.strokeCap
   `applyMatrix: false`): convert their pivot with `localToGlobal()`.
 - `Item#getBounds()` without arguments returns a plain `Rectangle`. `bounds` and
   `strokeBounds` still return linked ones.
+- Boolean operations, `getIntersections()`, `getCrossings()` and `intersects()`
+  compare items as they appear in the project, also if their parents keep
+  different matrices with `applyMatrix: false`. Items without a parent are still
+  taken in the coordinates of the other one: for a helper path in the
+  coordinates of a transformed group, pass `insert: false`, or add it to that
+  group.
 - Rectangles start at the top left and ellipses at the right, as in SVG, so
   their dashes match exported `<rect>` and `<ellipse>` elements.
 - `PathItem#reorient()` takes options, `reorient({ fillRule, clockwise })`, and
