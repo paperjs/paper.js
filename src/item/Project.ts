@@ -26,9 +26,12 @@ import {
   createDrawState,
   drawIsolatedItems,
   drawItem,
+  drawPhases,
   drawSelections,
   deprecate,
   exportJson,
+  getDimming,
+  getDrawnRange,
   getFeature,
   getItems,
   hitTest,
@@ -43,7 +46,8 @@ import {
   serialize
 } from '../internal.ts'
 import type { RendererPreference } from '../core/renderers.ts'
-import type { DrawParam } from './draw.ts'
+import type { DrawParam, FocusPath } from './draw.ts'
+import type { Group } from './Group.ts'
 import type { PointLike } from '../basic/Point.ts'
 import type { HostDefinition, Hosting } from './hosting.ts'
 import type { PatternDefinition } from '../style/PatternDefinition.ts'
@@ -97,6 +101,7 @@ export class Project extends PaperScopeItem {
   _children: Layer[] = []
   _namedChildren: Record<string, Layer[]> = Object.create(null)
   _activeLayer: Layer | null = null
+  _focusedGroup: Group | null = null
   _currentStyle: Style
   // The project's hosting by a host document, see #host:
   _hosting: Hosting | null = null
@@ -397,6 +402,51 @@ export class Project extends PaperScopeItem {
   }
 
   /**
+   * The group that is being edited in focus mode, or `null` if the project
+   * isn't in this mode. While it is set, views draw all else dimmed, with the
+   * opacity of `settings.unfocusedOpacity`, see {@link PaperScope#settings},
+   * {@link #hitTest(point[, options])} only finds what is inside of it, and new
+   * items are created in it instead of in the {@link #activeLayer}. It isn't
+   * saved or exported, and is `null` again once the group is removed.
+   *
+   * This is meant for apps that draw the project in a view. Hosts that draw
+   * their document themselves don't dim anything.
+   *
+   * As in any group, the coordinates of new items are those of the group. If it
+   * has a matrix of its own, see {@link Item#applyMatrix}, use {@link
+   * Item#globalToLocal(point)} for points of the project, e.g. of events.
+   */
+  get focusedGroup(): Group | null {
+    return this._focusedGroup
+  }
+
+  set focusedGroup(group: Group | null) {
+    if (group && !(group.isInserted() && group._project === this)) {
+      throw new Error('Unable to focus a group outside of the project.')
+    }
+    if (group !== this._focusedGroup) {
+      this._focusedGroup = group
+      this._view?._invalidate()
+    }
+  }
+
+  // Returns the child of each owner of the focused group that leads to it, with
+  // null for the group itself. To draw it, the path ends at the outermost owner
+  // with effects, as their output takes the place of the children:
+  _getFocusPath(toDraw = false): FocusPath | null {
+    const group = this._focusedGroup
+    const path: FocusPath = new Map()
+    for (let item: Item | null = group; item; item = item._parent) {
+      if (item === group || toDraw && item._hasEffects()) {
+        path.clear()
+        path.set(item, null)
+      }
+      path.set(item._parent ?? this, item)
+    }
+    return group && path
+  }
+
+  /**
    * The symbol, pattern and swatch definitions that the items in the project
    * use, e.g. `project.definitions.symbols`.
    */
@@ -597,6 +647,7 @@ export class Project extends PaperScopeItem {
     options: HitTestOptions,
     viewMatrix?: Matrix | null
   ): HitResult | null {
+    options._focusPath = this._getFocusPath()
     return hitTestChildren(this, point, options, viewMatrix)
   }
 
@@ -1196,6 +1247,7 @@ export class Project extends PaperScopeItem {
       // Tell the drawing routine that we want to keep _globalMatrix up to
       // date. Item#rasterize() should not set this.
       updateMatrix: true,
+      dimming: view ? getDimming(this) : null,
       ...update
     }
     // Finding these items takes a pass over all items, which pays with many.
@@ -1208,21 +1260,25 @@ export class Project extends PaperScopeItem {
       if (this._isolations >= 32 || this._hasLargeIsolations) {
         yield* drawIsolatedItems(this._children, ctx, param, shelves)
       }
-      for (const layer of this._children) {
-        if (count && layer._children.length > count && canDrawInSteps(layer)) {
-          const { length } = layer._children
-          for (let from = 0; from < length; from += count) {
-            const to = Math.min(from + count, length)
-            drawItem(
-              layer,
-              ctx,
-              Object.assign(Object.create(param), { range: { from, to } })
-            )
+      for (const [phaseCtx, phaseParam] of drawPhases(ctx, param)) {
+        const { dimming } = phaseParam
+        const layers = getDrawnRange(this, dimming)
+        for (const layer of this._children.slice(layers.from, layers.to)) {
+          const { from: start, to: end } = getDrawnRange(layer, dimming)
+          if (count && end - start > count && canDrawInSteps(layer)) {
+            for (let from = start; from < end; from += count) {
+              const range = { from, to: Math.min(from + count, end) }
+              drawItem(
+                layer,
+                phaseCtx,
+                Object.assign(Object.create(phaseParam), { range })
+              )
+              yield
+            }
+          } else {
+            drawItem(layer, phaseCtx, phaseParam)
             yield
           }
-        } else {
-          drawItem(layer, ctx, param)
-          yield
         }
       }
     } finally {

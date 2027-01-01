@@ -110,6 +110,9 @@ export class PaperScope extends Base {
    *     {@link Item#transform(matrix, options)}, `strokes`, `gradients` and
    *     `patterns`, for all transformations of items that leave them out,
    *     e.g. `settings.transform.patterns = false`
+   * @option [settings.unfocusedOpacity=0.5] {Number} the opacity with which
+   *     views draw all around the {@link Project#focusedGroup}, between `0` and
+   *     `1`, used the next time that they draw all
    */
   settings = {
     applyMatrix: true,
@@ -117,7 +120,8 @@ export class PaperScope extends Base {
     handleSize: 4,
     segmentSize: null as number | null,
     hitTolerance: 0,
-    transform: {} as TransformOptions
+    transform: {} as TransformOptions,
+    unfocusedOpacity: 0.5
   }
 
   /**

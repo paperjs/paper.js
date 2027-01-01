@@ -31,6 +31,7 @@ import {
   xlinkNamespace
 } from '../internal.ts'
 import type { ViewRenderer, ViewRendererFactory } from '../core/renderers.ts'
+import type { FocusPath } from '../item/draw.ts'
 import type { Item } from '../item/Item.ts'
 import type { Project } from '../item/Project.ts'
 import type { View } from '../view/View.ts'
@@ -75,6 +76,10 @@ export class SvgRenderer implements ViewRenderer {
   #dirtyAll = true
   #drawnMatrix: Matrix | null = null
   #preventedItems = new Set<Item>()
+  #focusPath: FocusPath | null = null
+  // The elements that dim what lies below and above the focused group, in each
+  // of its owners:
+  #dimmed = new Map<Item | Project, SVGElement[]>()
   #warnedBlendMode = false
 
   constructor(view: View, element: HTMLCanvasElement) {
@@ -186,6 +191,7 @@ export class SvgRenderer implements ViewRenderer {
       const hosting = project._hosting
       if (!hosting || hosting.shouldDrawItems) {
         this.#definitions.beginFrame()
+        this.#focusPath = project._getFocusPath(true)
         if (force || this.#dirtyAll) {
           this.#syncAll(project, !!force)
         } else if (this.#dirty.size > 0) {
@@ -222,8 +228,8 @@ export class SvgRenderer implements ViewRenderer {
         this.#unmountItem(item)
       }
     }
-    const syncContainer = (items: Item[], parentElement: Element) => {
-      for (const item of items) {
+    const syncContainer = (owner: Group | Project, parentElement: Element) => {
+      for (const item of owner._children) {
         if (item._clipMask) {
           if (this.#entries.has(item)) {
             this.#unmountItem(item)
@@ -237,12 +243,12 @@ export class SvgRenderer implements ViewRenderer {
           this.#updateItem(item, entry, force ? ~0 : dirty.get(item)!)
         }
         if (entry?.isContainer) {
-          syncContainer((item as Group)._children, entry.element)
+          syncContainer(item as Group, entry.element)
         }
       }
-      this.#syncChildOrder(items, parentElement)
+      this.#syncChildOrder(owner, parentElement)
     }
-    syncContainer(project._children, this.#root)
+    syncContainer(project, this.#root)
     dirty.clear()
   }
 
@@ -311,30 +317,44 @@ export class SvgRenderer implements ViewRenderer {
     // 3. Reconcile child element order only for containers with structure edits:
     for (const owner of parentsToOrder) {
       if (owner === project) {
-        this.#syncChildOrder(project._children, this.#root)
+        this.#syncChildOrder(project, this.#root)
       } else {
         const parentEntry = this.#entries.get(owner as Item)
         if (parentEntry?.isContainer) {
-          this.#syncChildOrder((owner as Group)._children, parentEntry.element)
+          this.#syncChildOrder(owner as Group, parentEntry.element)
         }
       }
     }
   }
 
-  #syncChildOrder(items: Item[], parentElement: Element) {
-    let expected = parentElement.firstElementChild
-    for (const item of items) {
-      if (item._clipMask) {
-        continue
+  #syncChildOrder(owner: Group | Project, parentElement: Element) {
+    const getElements = (items: Item[]) =>
+      items.flatMap(item =>
+        item._clipMask ? [] : (this.#entries.get(item)?.element ?? [])
+      )
+    const children: Item[] = owner._children
+    const focused = this.#focusPath?.get(owner)
+    let dimmed = this.#dimmed.get(owner)
+    if (focused) {
+      if (!dimmed) {
+        dimmed = [0, 1].map(() =>
+          this.#document.createElementNS(svgNamespace, 'g')
+        )
+        this.#dimmed.set(owner, dimmed)
       }
-      const entry = this.#entries.get(item)
-      if (entry) {
-        if (entry.element !== expected) {
-          parentElement.insertBefore(entry.element, expected)
-        } else {
-          expected = expected.nextElementSibling
-        }
+      const { unfocusedOpacity } = this.#view._project!._scope.settings
+      for (const element of dimmed) {
+        setSvgAttribute(element, 'opacity', `${unfocusedOpacity}`)
       }
+      const [below, above] = dimmed
+      const index = focused._index!
+      orderElements(below, getElements(children.slice(0, index)))
+      orderElements(above, getElements(children.slice(index + 1)))
+      orderElements(parentElement, [below, ...getElements([focused]), above])
+    } else {
+      orderElements(parentElement, getElements(children))
+      dimmed?.forEach(element => element.remove())
+      this.#dimmed.delete(owner)
     }
   }
 
@@ -352,13 +372,11 @@ export class SvgRenderer implements ViewRenderer {
     const entry = this.#mountItem(item)
     if (entry?.isContainer) {
       for (const child of (item as Group)._children) {
-        if (!child._clipMask) {
-          const childEntry = this.#entries.get(child) ?? this.#mountTree(child)
-          if (childEntry) {
-            entry.element.appendChild(childEntry.element)
-          }
+        if (!child._clipMask && !this.#entries.has(child)) {
+          this.#mountTree(child)
         }
       }
+      this.#syncChildOrder(item as Group, entry.element)
     }
     return entry
   }
@@ -411,6 +429,7 @@ export class SvgRenderer implements ViewRenderer {
     }
     this.#definitions.release(item)
     this.#preventedItems.delete(item)
+    this.#dimmed.delete(item)
     if (item instanceof Group) {
       for (const child of item._children) {
         this.#unmountItem(child)
@@ -425,6 +444,7 @@ export class SvgRenderer implements ViewRenderer {
     this.#root.textContent = ''
     this.#definitions.clear()
     this.#preventedItems.clear()
+    this.#dimmed.clear()
   }
 
   #exportItem(item: Item, flags: number): SvgNode | null {
@@ -639,6 +659,19 @@ class LiveSvgDefinitions extends SvgDefinitions {
       if (!this.#defs.firstChild) {
         this.#defs.remove()
       }
+    }
+  }
+}
+
+// Places the elements first in the parent and in this order, only moving those
+// that aren't there yet:
+function orderElements(parent: Element, elements: Element[]) {
+  let expected = parent.firstElementChild
+  for (const element of elements) {
+    if (element === expected) {
+      expected = expected.nextElementSibling
+    } else {
+      parent.insertBefore(element, expected)
     }
   }
 }

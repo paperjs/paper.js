@@ -28,6 +28,8 @@ import {
   getCurveLength,
   getCurveValues,
   getDashRuns,
+  getDimming,
+  getDrawnRange,
   getPathSegments,
   getStrokeAlignment,
   getStrokeCurves,
@@ -1761,6 +1763,27 @@ export class SceneSync {
       }
     }
 
+    // What lies below the focused group and above it each draws as one dimmed
+    // layer, see drawPhases():
+    const dimming = getDimming(project)
+    const pushPhases = (
+      worldRect: Rectangle,
+      enclosingRect: Rectangle | null,
+      draw: (enclosingRect: Rectangle | null) => void
+    ) => {
+      for (const phase of dimming!.phases) {
+        dimming!.phase = phase
+        if (phase === 'inside') {
+          draw(enclosingRect)
+        } else {
+          pushLayerMarker('push', worldRect, 1, 0, INVALID_U32)
+          draw(worldRect)
+          pushLayerMarker('pop', worldRect, dimming!.opacity, 0, INVALID_U32)
+        }
+      }
+      dimming!.phase = 'inside'
+    }
+
     const walk = (
       item: Item,
       parentMatrix: Matrix,
@@ -1769,6 +1792,11 @@ export class SceneSync {
       inIsolated: boolean,
       enclosingRect: Rectangle | null
     ) => {
+      const focused = dimming?.path.get(item)
+      const isDimmed = !!dimming && dimming.phase !== 'inside'
+      if (isDimmed && focused === null) {
+        return
+      }
       const inSymbol = placementKey.length > 0
       const owner = slotOwner ?? item
       const opacity = clamp(item._opacity, 0, 1)
@@ -1832,6 +1860,9 @@ export class SceneSync {
           item._children.length > 0 &&
           (item._isolated || hasBlendOrAlpha)
         )
+        if (isDimmed && focused && needsIso) {
+          return
+        }
         const childIso = inIsolated || needsIso
         if (clipItem || childIso) {
           this.#itemSlots.set(item, null)
@@ -1872,17 +1903,26 @@ export class SceneSync {
           clipSlot,
           enclosingRect,
           (_isoClip, nextEnclosing) => {
-            for (const child of item._children) {
-              if (child !== clipItem) {
-                walk(
-                  child,
-                  worldMatrix,
-                  nextClip,
-                  placementKey,
-                  childIso,
-                  nextEnclosing
-                )
+            const drawChildren = (enclosingRect: Rectangle | null) => {
+              const { from, to } = getDrawnRange(item, dimming)
+              for (let i = from; i < to; i++) {
+                const child = item._children[i]
+                if (child !== clipItem) {
+                  walk(
+                    child,
+                    worldMatrix,
+                    nextClip,
+                    placementKey,
+                    childIso,
+                    enclosingRect
+                  )
+                }
               }
+            }
+            if (focused && needsIso) {
+              pushPhases(nextEnclosing!, nextEnclosing, drawChildren)
+            } else {
+              drawChildren(nextEnclosing)
             }
           }
         )
@@ -2119,8 +2159,22 @@ export class SceneSync {
       }
     }
 
-    for (const layer of project._children) {
-      walk(layer, identity, INVALID_U32, '', false, viewportWorld)
+    const drawLayers = (enclosingRect: Rectangle | null) => {
+      const { from, to } = getDrawnRange(project, dimming)
+      const isDimmed = !!dimming && dimming.phase !== 'inside'
+      for (let i = from; i < to; i++) {
+        const layer = project._children[i]
+        walk(layer, identity, INVALID_U32, '', isDimmed, enclosingRect)
+      }
+    }
+    if (dimming) {
+      const options = { internal: false, stroke: true, shadow: true }
+      const bounds = project._children
+        .map(layer => layer.getBounds(options))
+        .reduce((bounds1, bounds2) => bounds1.unite(bounds2))
+      pushPhases(bounds.expand(16), viewportWorld, drawLayers)
+    } else {
+      drawLayers(viewportWorld)
     }
 
     if (viewportWorld && this.#isTextTooLarge !== !!this.#textArea) {
