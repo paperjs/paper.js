@@ -18,7 +18,9 @@ import paper, {
   Path,
   PatternDefinition,
   Point,
+  PointText,
   Rectangle,
+  Shape,
   SymbolDefinition,
   SymbolItem,
   Color
@@ -412,6 +414,60 @@ describe('Symbol & Placed Symbol', () => {
     const embedded = red.embed()
     equals(embedded.fillColor, new Color(1, 0, 0), 'embedded.fillColor')
     equals(embedded.strokeWidth, 4, 'embedded.strokeWidth')
+  })
+
+  test('JSON keeps explicit default styles in definitions', () => {
+    const { project } = paper
+    const style = {
+      fillColor: null,
+      strokeColor: null,
+      strokeWidth: 1,
+      dashArray: [],
+      shadowColor: null
+    }
+    const createPath = props => Path.circle({ radius: 10, ...props })
+    const createText = props =>
+      new PointText({ point: [0, 0], content: 'abcdef', ...props })
+    const createRuns = () => {
+      const text = createText()
+      text.getRange(0, 3).style = { fillColor: 'black', fontSize: 20 }
+      return text
+    }
+    const items = {
+      path: createPath(style),
+      shape: Shape.circle({ radius: 10, ...style }),
+      group: new Group([createPath(style), createPath()]),
+      compoundPath: new CompoundPath({ children: [createPath()], ...style }),
+      symbolItem: new SymbolDefinition(createPath()).place([0, 0]).set(style),
+      text: createText({ fillColor: 'black', strokeColor: null }),
+      runs: createRuns(),
+      unset: createPath()
+    }
+    for (const [name, item] of Object.entries(items)) {
+      const placed = new SymbolDefinition(item).place([50, 50])
+      placed.style = {
+        fillColor: 'blue',
+        strokeColor: 'red',
+        strokeWidth: 5,
+        dashArray: [4, 4],
+        shadowColor: 'green',
+        shadowBlur: 5
+      }
+      const loaded = project.importJson(placed.exportJson())
+      equals(loaded.bounds, placed.bounds, `${name}: bounds`)
+      comparePixels(
+        loaded.rasterize({ resolution: 72, insert: false }),
+        placed.rasterize({ resolution: 72, insert: false }),
+        name
+      )
+    }
+  })
+
+  test('JSON leaves out default styles outside of definitions', () => {
+    const path = Path.circle({ radius: 10 })
+    const json = path.exportJson()
+    path.style = { fillColor: null, strokeColor: null, strokeWidth: 1 }
+    equals(path.exportJson(), json)
   })
 
   // Checks that symbol items of the item, each with one of the styles, draw as

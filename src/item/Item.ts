@@ -392,7 +392,7 @@ export class Item extends Emitter {
     const self: Record<string, any> = this
     // Content leaves out the children that are items of their own, but not
     // those of the items that it holds, e.g. in definitions:
-    const { content } = options
+    const { content, isInDefinition } = options
     const nested = content ? { ...options, content: false } : options
     const excluded =
       content && this._hasChildren ? { ...exclude, children: true } : exclude
@@ -410,8 +410,16 @@ export class Item extends Emitter {
           : key === 'selected'
             ? !!(this._selection & ItemSelection.ITEM)
             : source[key]
-        // Only serialize values that differ from their defaults:
-        if (!excluded?.[key] && !equals(value, fields[key])) {
+        // Only serialize values that differ from their defaults, or that
+        // symbol items would replace:
+        if (
+          !excluded?.[key] && (
+            !equals(value, fields[key]) ||
+            isInDefinition &&
+            source instanceof Style &&
+            source._overridesInherited(key as StyleKey)
+          )
+        ) {
           props[key] = serialize(value, nested, !isData, dictionary)
         }
       }

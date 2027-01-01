@@ -15,12 +15,14 @@ import { Formatter } from '../util/Formatter.ts'
 
 export type ExportJsonOptions = { asString?: boolean; precision?: number }
 
-// The options of exportJson(), with the formatter that serialize() adds, and
+// The options of exportJson(), with the formatter that serialize() adds,
 // whether an item exports its own content only, without the children that
-// are items of their own, see Project#exportContent() of paper/hosted:
+// are items of their own, see Project#exportContent() of paper/hosted, and
+// whether it is part of a definition, see Style#_overridesInherited():
 export type JsonOptions = ExportJsonOptions & {
   formatter: Formatter
   content?: boolean
+  isInDefinition?: boolean
 }
 
 // Holds the definitions that are shared by reference, e.g. symbols and

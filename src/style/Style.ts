@@ -563,6 +563,16 @@ export class Style extends Base {
       : value
   }
 
+  // Returns whether the style sets a value that symbol items would provide if
+  // it was unset. Definitions keep these in JSON, also where they're defaults:
+  _overridesInherited(key: StyleKey): boolean {
+    const styles = this.#owner?._getStyles(key) ?? [this]
+    return (
+      key in itemStyleDefaults &&
+      styles.every(style => style._values[key] !== undefined)
+    )
+  }
+
   // Returns what the style paints, resolved from its own values once until
   // they change, or their colors, see Item#_changed(). Symbol items lend their
   // values while their content is drawn, so the paint resolved with them
