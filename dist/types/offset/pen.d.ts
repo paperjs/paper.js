@@ -31,7 +31,8 @@ export type Contacts = {
     strips: Strip[];
 };
 export declare function createPen({ scale, ratio, angle }: PenValues, radius: number): Pen;
-export declare function getAxes(pen: Pen): [Point, Point];
+export declare function getPenVector(pen: Pen, phi: number): Point;
+export declare function projectOnPen(pen: Pen, vector: Point): Point;
 export declare function getContacts(v: CurveValues, t: number, pen: Pen): Contacts;
 export declare function getPenSegments(point: Point, pen: Pen, strips?: Strip[]): SegmentValues[];
 export declare function getPenArc(point: Point, pen: Pen, angles: number[]): SegmentValues[];

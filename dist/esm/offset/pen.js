@@ -63,10 +63,23 @@ export function createPen({ scale, ratio, angle }, radius) {
     };
 }
 // Returns the axes of the pen's ellipse:
-export function getAxes(pen) {
+function getAxes(pen) {
     const c = cos(pen.angle);
     const s = sin(pen.angle);
     return [new Point(c, s), new Point(-s, c)];
+}
+// Returns the vector from the center of the pen to its edge at the angle φ:
+export function getPenVector(pen, phi) {
+    const [axis1, axis2] = getAxes(pen);
+    return axis1
+        .multiply(pen.a * cos(phi))
+        .add(axis2.multiply(pen.b * sin(phi)));
+}
+// Returns the vector in the axes of the pen, scaled by them. Its length is how
+// far the pen reaches in the direction of a unit vector:
+export function projectOnPen(pen, vector) {
+    const [axis1, axis2] = getAxes(pen);
+    return new Point(pen.a * vector.dot(axis1), pen.b * vector.dot(axis2));
 }
 // Returns the points where the pen at the time on the curve touches the edge
 // of the area that it sweeps, with their derivatives along the length. On
