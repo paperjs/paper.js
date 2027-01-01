@@ -930,6 +930,9 @@ export class DocumentHosting implements Hosting {
       if (!project._activeLayer?.isInserted()) {
         project._activeLayer = project._children[0] ?? null
       }
+      if (project._focusedGroup?.isInserted() === false) {
+        project.focusedGroup = null
+      }
     })
     // What the host changed needs drawing again:
     if (this.shouldDrawItems) {

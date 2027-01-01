@@ -16,6 +16,7 @@ import type { Point } from '../basic/Point.ts'
 import type { Color } from '../style/Color.ts'
 import type { CurveLocation } from '../path/CurveLocation.ts'
 import type { Segment } from '../path/Segment.ts'
+import type { FocusPath } from './draw.ts'
 import type { Item } from './Item.ts'
 import type { Raster } from './Raster.ts'
 import type { Size } from '../basic/Size.ts'
@@ -58,6 +59,8 @@ export type HitTestOptions = {
   all?: HitResult[]
   _tolerancePadding?: Size
   _viewMatrix?: Matrix | null
+  // Set by projects, to stay inside of their focused group:
+  _focusPath?: FocusPath | null
   _viewMatrixInverse?: Matrix | null
 }
 

@@ -17,6 +17,7 @@ import {
   drawGeometry,
   drawItem,
   drawItemSelected,
+  getDrawnRange,
   isItemShown,
   groupStyleDefaults,
   isPlainObject,
@@ -404,7 +405,7 @@ export class Group extends Item {
     }
     // Drawn in steps, the group only draws some of its children in each:
     const children = this._children
-    const { from = 0, to = children.length } = param.range ?? {}
+    const { from, to } = param.range ?? getDrawnRange(this, param.dimming)
     // Children drawn on a canvas of their own clip it again, see drawItem():
     param = Object.assign(Object.create(param), { clipItem, range: undefined })
     for (let i = from; i < to; i++) {

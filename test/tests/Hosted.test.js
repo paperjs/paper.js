@@ -1122,6 +1122,31 @@ describe('Hosted', () => {
     equals(project.activeLayer === project.layers[0], true)
   })
 
+  test('invalidate() leaves the focused group once it is gone', () => {
+    const { project, host } = createHostedProject()
+    const { document } = host
+    const [layer] = project.layers
+    const { group } = layer.children
+    const reloadChildren = () => {
+      const columns = host.getColumns([document.layers[0]])
+      columns.flags[0] |= 32
+      project.invalidate(columns)
+    }
+    project.focusedGroup = group
+    reloadChildren()
+    equals(project.focusedGroup === group, true)
+    document.getItem({ name: 'group' }).remove()
+    reloadChildren()
+    equals(group.isInserted(), false)
+    equals(project.focusedGroup, null)
+    // The same when the host removes a layer:
+    project.focusedGroup = layer
+    document.layers[0].remove()
+    project.invalidate({ keys: null, layers: true })
+    equals(layer.isInserted(), false)
+    equals(project.focusedGroup, null)
+  })
+
   test('invalidate() keeps the remaining children inserted', () => {
     const res = createHostedProject()
     const { project } = res

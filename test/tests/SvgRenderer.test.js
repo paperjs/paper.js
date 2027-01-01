@@ -105,6 +105,84 @@ describe('SvgRenderer', () => {
     equals(container.querySelector('svg'), null, '<svg> removed with project')
   })
 
+  test('dims all around the focused group', () => {
+    const effect = new Effect({
+      type: 'test-dimming',
+      onApply: ({ art }) => art.scale(2)
+    })
+    onTestFinished(() => effect.remove())
+    const { canvas, project, view } = createSvgProject()
+    const createPath = (name, parent) =>
+      Path.rectangle({ point: [10, 10], size: [40, 30], name, parent })
+    const around = new Group({ name: 'around' })
+    createPath('below', around)
+    const group = new Group({ name: 'group', parent: around })
+    const inside = createPath('inside', group)
+    createPath('above', around)
+    createPath('top')
+    const check = (names, label) => {
+      view.update()
+      const svg = canvas.nextElementSibling.cloneNode(true)
+      const dimmed = [...svg.querySelectorAll('g[opacity="0.5"]')]
+      equals(
+        dimmed
+          .map(element => [...element.children].map(child => child.id).join())
+          .filter(ids => ids)
+          .join(' '),
+        names,
+        `dimmed ${label}`
+      )
+      // Apart from the elements that dim, the DOM stays the same:
+      dimmed.forEach(element => element.replaceWith(...element.children))
+      equals(
+        formatSvg(svg),
+        formatSvg(project.exportSvg({ groupStyles: false })),
+        `all else ${label}`
+      )
+    }
+    check('', 'without one')
+    project.focusedGroup = group
+    check('below above top', 'with one')
+    createPath('new', around)
+    createPath('back', around).sendToBack()
+    inside.fillColor = 'red'
+    check('back,below above,new top', 'after adding items')
+    group.bringToFront()
+    check('back,below,above,new top', 'after moving it')
+    around.children.above.remove()
+    around.children.below.fillColor = 'blue'
+    check('back,below,new top', 'after removing and changing items')
+    around.effects = [{ type: 'test-dimming' }]
+    check('top', 'inside of effects')
+    around.effects = []
+    check('back,below,new top', 'without the effects')
+    const { activeLayer } = project
+    const outer = new Group({ parent: activeLayer, children: [around] })
+    createPath('last', outer)
+    outer.bringToFront()
+    check('top back,below,new last', 'after moving a parent')
+    project.focusedGroup = around
+    check('top last', 'with the parent')
+    const { settings } = paper
+    onTestFinished(() => {
+      settings.unfocusedOpacity = 0.5
+    })
+    settings.unfocusedOpacity = 0.2
+    view.update(true)
+    equals(
+      canvas.nextElementSibling.querySelectorAll('g[opacity="0.2"]').length,
+      6,
+      'the elements with another opacity'
+    )
+    settings.unfocusedOpacity = 0.5
+    view.update(true)
+    project.focusedGroup = null
+    check('', 'without one again')
+    project.focusedGroup = group
+    group.remove()
+    check('', 'after removing it')
+  })
+
   test('Gradients that fit their item follow it', () => {
     const { canvas, project, view } = createSvgProject()
     const path = Path.rectangle({
