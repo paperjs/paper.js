@@ -15,6 +15,7 @@ import {
   Group,
   Item,
   SymbolDefinition,
+  checkCycle,
   cloneValue,
   drawGeometry,
   drawItem,
@@ -121,6 +122,7 @@ export class SymbolItem extends Item {
   set definition(definition: SymbolDefinition) {
     // Placements are inserted or part of a definition, see _installEvents():
     if (this._parent || this._symbol) {
+      checkCycle(this, [definition._item], definition)
       this._definition?._placements.delete(this)
       definition._placements.add(this)
     }

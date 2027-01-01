@@ -15,6 +15,7 @@ import {
   Definition,
   Item,
   SymbolItem,
+  checkCycle,
   clearBoundsCache,
   equals,
   serialize
@@ -56,6 +57,9 @@ export class ItemDefinition extends Definition {
   }
 
   _setItem(item: Item) {
+    if (this._item) {
+      checkCycle(this._item, [item])
+    }
     // Make sure we're not stealing another definition's item
     if (item._symbol) {
       item = item.clone(false)
