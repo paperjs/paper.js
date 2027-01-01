@@ -1,5 +1,33 @@
 # Change Log
 
+## `1.0.0-rc.11`
+
+### Added
+
+- Add `PathItem#getFirstIntersection(line)`, which casts a ray against a path:
+  it returns the intersection nearest to the point of the `Line`, about three
+  times faster than `getIntersections()` with a path along the line.
+
+### Changed
+
+- Find the nearest point on curves almost twice as fast, in
+  `Curve#getNearestLocation()`, `Path#getNearestLocation()` and the methods
+  using them. On paths with many curves, it is up to ten times faster.
+- Check more than twice as fast whether a path contains a point, in
+  `contains()` and hit-tests of fills.
+- Speed up `getIntersections()` where one of the paths has few curves, such as a
+  line, by about a quarter.
+
+### Fixed
+
+- Draw changes of the paths in a compound path. Moving one left traces on the
+  canvas, and the SVG renderer didn't show it.
+- Setting `group.clipped` to `false` releases the clipping mask also when it
+  isn't the first child, and setting it to `true` keeps such a mask instead of
+  adding the first child as a second one.
+- Hosted: Reloading a symbol or pattern definition no longer renames the named
+  items in it, e.g. from "Mask" to "Mask 1".
+
 ## `1.0.0-rc.10`
 
 ### Added
