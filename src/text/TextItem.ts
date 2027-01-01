@@ -126,15 +126,21 @@ export class TextItem extends Item {
     const runs = story._getRuns()
     const paragraphs = story._paragraphs
 
-    // Adds the style values that differ from the defaults, serialized with the
-    // item's options and dictionary, where gradients go:
+    // Adds the style values that differ from the defaults, or that symbol items
+    // would replace, serialized with the item's options and dictionary, where
+    // gradients go:
     function serializeValue(
       values: Record<string, unknown>,
       style: Style,
       key: StyleKey
     ) {
       const value = style._get(key)
-      if (value !== undefined && !equals(value, style._defaults[key])) {
+      if (
+        value !== undefined && (
+          !equals(value, style._defaults[key]) ||
+          options.isInDefinition && style._overridesInherited(key)
+        )
+      ) {
         values[key] = serialize(value, options, false, dictionary)
       }
     }
