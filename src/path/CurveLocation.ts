@@ -391,7 +391,7 @@ export class CurveLocation extends Base {
       // Compare the curves where they meet, through the matrices of their
       // paths:
       const curve1 = getPlacedCurve(this.curve!)
-      const curve2 = getPlacedCurve(intersection.curve!)
+      const curve2 = getPlacedCurve(intersection.curve!, this.curve!)
       const tangent1 = getCurveTangent(curve1.values, this.time)
       const tangent2 = getCurveTangent(curve2.values, intersection.time)
       return (

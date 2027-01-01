@@ -14,6 +14,7 @@ import { describe } from 'vitest'
 import paper, {
   CompoundPath,
   Curve,
+  Group,
   Line,
   Path,
   Point,
@@ -288,6 +289,44 @@ describe('Path Intersections', () => {
     test(Path, false)
     // Also tests #intersects() on Shape
     test(Shape, false)
+  })
+
+  test('intersecting paths with transformed parents', () => {
+    const line = new Path([[-100, 0], [100, 0]])
+    const group = new Group({ applyMatrix: false })
+    const diamond = Path.regularPolygon({
+      center: [0, 0],
+      sides: 4,
+      radius: 50,
+      parent: group
+    })
+    const shape = Shape.circle({ center: [0, 0], radius: 50, parent: group })
+    const check = (isOverlapping, message, items = [diamond, shape]) => {
+      for (const [path1, path2] of [[line, diamond], [diamond, line]]) {
+        const count = isOverlapping ? 2 : 0
+        equals(path1.getIntersections(path2).length, count, message)
+        equals(path1.getCrossings(path2).length, count, message)
+      }
+      for (const item of items) {
+        equals(line.intersects(item), isOverlapping, message)
+        equals(item.intersects(line), isOverlapping, message)
+      }
+    }
+
+    const all = [diamond, shape, group]
+    check(true, 'identity', all)
+    group.rotate(45, [0, 0])
+    check(true, 'rotated, crossing at the corners', all)
+    group.translate([1000, 0])
+    check(false, 'moved apart', all)
+    line.translate([1000, 0])
+    check(true, 'moved together', all)
+    equals(group.intersects(diamond), true, 'group with its own child')
+    // Without a parent, the line is in the coordinates of the other item:
+    line.remove()
+    check(false, 'line without a parent')
+    line.translate([-1000, 0])
+    check(true, 'line without a parent, moved back')
   })
 
   test('#intersects() with contained items (#1751)', () => {
