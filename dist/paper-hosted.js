@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Jan 2 03:50:50 2027 -0800
+ * Date: Sat Jan 2 16:40:27 2027 +0100
  *
  ***
  *
@@ -2849,7 +2849,7 @@ var paper = (function() {
 			const current = this.length;
 			const scale = current !== 0 ? length / current : 0;
 			const point = new Point(this.x * scale, this.y * scale);
-			if (scale >= 0) point.#angle = scale === 0 ? this.angleInRadians : this.#angle;
+			if (isZero(scale)) point.#angle = this.angleInRadians;
 			return point;
 		}
 		/**
