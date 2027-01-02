@@ -215,6 +215,10 @@ describe('Point', () => {
     const point = new Point({ angle: 30, length: 10 })
     point.length = 0
     equals([point.x, point.y, point.angle], [0, 0, 30])
+    const copy = point.clone()
+    equals(copy.angle, 30)
+    copy.length = 10
+    equals(copy, new Point({ angle: 30, length: 10 }))
     point.length = 10
     equals(point.angle, 30)
   })
