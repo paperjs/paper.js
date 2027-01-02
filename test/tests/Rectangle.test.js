@@ -317,6 +317,13 @@ describe('Rectangle', () => {
     equals(() => rect.contains(point), false)
   })
 
+  test('Disjoint rectangles have an empty intersection', () => {
+    const rect = new Rectangle(0, 0, 10, 10)
+    const result = rect.intersect(new Rectangle(12, 13, 4, 5))
+    equals(result.isEmpty(), true)
+    equals(result.area, 0)
+  })
+
   test('rect1.intersect(rect2)', () => {
     const rect1 = new Rectangle(160, 270, 20, 20)
     const rect2 = new Rectangle(170.5, 280.5, 19, 19)
