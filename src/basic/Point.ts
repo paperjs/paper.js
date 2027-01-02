@@ -489,9 +489,9 @@ export class Point extends Base {
     const current = this.length
     const scale = current !== 0 ? length / current : 0
     const point = new Point(this.x * scale, this.y * scale)
-    // Preserve angle.
     if (scale >= 0) {
-      point.#angle = this.#angle
+      // At zero length the result can't recover its angle from its coordinates.
+      point.#angle = scale === 0 ? this.angleInRadians : this.#angle
     }
     return point
   }
