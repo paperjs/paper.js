@@ -361,6 +361,17 @@ describe('View', () => {
     scope.remove()
   })
 
+  test('view.dispatchMouseEvent() when a handler removes the project', () => {
+    const { project, view } = paper
+    const item = Path.circle({ center: [15, 15], radius: 10, fillColor: 'red' })
+    let clicks = 0
+    item.onMouseUp = () => project.remove()
+    item.onClick = () => clicks++
+    view.dispatchMouseEvent('mousedown', [15, 15])
+    view.dispatchMouseEvent('mouseup', [15, 15])
+    equals(clicks, 1)
+  })
+
   test('view.dispatchMouseEvent() in two views', () => {
     // Pressing in one view doesn't make the moves of another view reach the
     // pressed item:
