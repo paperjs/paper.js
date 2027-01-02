@@ -21,7 +21,9 @@
 
 - Write types in JSON as objects instead of lists, e.g. `{ "$Path": { … } }` for
   `["Path", { … }]`, and references as `{ "$": 0 }`. JSON of older versions needs
-  to be converted with `convertJson()`, and throws an error if it isn't.
+  to be converted with `convertJson()`. If it isn't, `project.importJson()` and
+  `item.importJson()` throw an error, while `paper.importJson()` returns it as
+  plain lists.
 - Throw an error when JSON refers to unknown classes or definitions. They came
   back as lists or `undefined`.
 - Throw an error in `registerClasses()` for names with a meaning in JSON.

@@ -159,6 +159,10 @@ import { convertJson } from 'paper/legacy'
 project.importJson(convertJson(json))
 ```
 
+Without it, `project.importJson()` and `item.importJson()` throw an error. But
+`paper.importJson()` can't tell old JSON from plain data, and returns it as
+lists, e.g. `["Point", 10, 20]`.
+
 `convertJson()` is only for JSON of versions before 1.0 and of its prereleases,
 and doesn't recognize what is converted already. Register classes of your own
 first, see [Classes](#classes).
