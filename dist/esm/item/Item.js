@@ -3306,7 +3306,9 @@ export class Item extends Emitter {
  * start with one, which JSON that is written by other means has to do as well.
  *
  * JSON of versions before 1.0 needs to be converted first, with
- * `convertJson()` of `paper/legacy`.
+ * `convertJson()` of `paper/legacy`. Without it, this returns plain lists, e.g.
+ * `['Point', 10, 20]`, while {@link Item#importJson(json)} and
+ * {@link Project#importJson(json)} throw an error.
  *
  * @param json the JSON data to import
  * @return the imported value
