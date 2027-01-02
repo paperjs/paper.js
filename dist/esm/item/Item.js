@@ -1484,7 +1484,13 @@ export class Item extends Emitter {
         const children = source._children;
         if (children) {
             // Clone all children and add them to the copy.
-            moveItems(this, undefined, children.map(child => child.clone(false)));
+            moveItems(this, undefined, children.map(child => {
+                const copy = child.clone(false);
+                // Cloning renames it for the parent of the original, but the names
+                // aren't taken in this one:
+                copy._name = child._name;
+                return copy;
+            }));
         }
     }
     /**

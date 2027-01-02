@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 22:50:47 2027 +0100
+ * Date: Sat Jan 2 00:58:28 2027 +0100
  *
  ***
  *
@@ -13930,7 +13930,11 @@ var paper = (function() {
 		*/
 		copyContent(source) {
 			const children = source._children;
-			if (children) moveItems(this, void 0, children.map((child) => child.clone(false)));
+			if (children) moveItems(this, void 0, children.map((child) => {
+				const copy = child.clone(false);
+				copy._name = child._name;
+				return copy;
+			}));
 		}
 		/**
 		* Copies all attributes of the specified item over to this item. This
