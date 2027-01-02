@@ -25,8 +25,6 @@ import type { KeyEvent } from '../event/KeyEvent.ts'
 import type { ToolEventType } from './ToolEvent.ts'
 import type { View } from '../view/View.ts'
 
-const { min } = Math
-
 type Handler = (this: Tool, ...args: any[]) => any
 
 type ToolHandler = ((this: Tool, event: ToolEvent) => any) | null
@@ -252,8 +250,14 @@ export class Tool extends PaperScopeItem {
     return isRemoved
   }
 
+  // Converts a point in project coordinates to those that new items have, see
+  // Project#_toFocus(). Handlers can remove the project:
+  _toFocus(point: Point): Point {
+    return this._scope.project?._toFocus(point) ?? point.clone()
+  }
+
   // Lets the handlers draw over the project, in the coordinates of the view,
-  // with the matrix from the project's coordinates to these:
+  // with the matrix from the coordinates of mouse events to these:
   _draw(
     ctx: CanvasRenderingContext2D,
     matrix: Matrix,
@@ -265,7 +269,7 @@ export class Tool extends PaperScopeItem {
       new DrawEvent({
         item: null,
         context: ctx,
-        matrix: matrix.clone(),
+        matrix: matrix.appended(this._scope.project?._getFocusMatrix()),
         pixelRatio,
         view
       })
@@ -319,16 +323,17 @@ export class Tool extends PaperScopeItem {
         const maxDistance = this.#maxDistance
         if (toolPoint && (minDistance != null || maxDistance != null)) {
           const vector = current.subtract(toolPoint)
-          const distance = vector.length
+          // Measure in the coordinates that the events have:
+          const distance = this._toFocus(current).getDistance(
+            this._toFocus(toolPoint)
+          )
           if (distance < (minDistance || 0)) {
             return false
           }
           // Produce a new point on the way to point if point is
           // further away than maxDistance
-          if (maxDistance) {
-            current = toolPoint.add(
-              vector.normalize(min(distance, maxDistance))
-            )
+          if (maxDistance && distance > maxDistance) {
+            current = toolPoint.add(vector.multiply(maxDistance / distance))
           }
         }
         this._moveCount++
@@ -609,8 +614,9 @@ export interface Tool {
    *
    * @option event.context {CanvasRenderingContext2D} the canvas context, in
    *     the pixels of the view, so sizes are the same whatever the zoom
-   * @option event.matrix {Matrix} the matrix from the project's coordinates,
-   *     which those of mouse events are in, to the pixels of the view
+   * @option event.matrix {Matrix} the matrix from the coordinates of mouse
+   *     events, those of the project or of its {@link Project#focusedGroup},
+   *     to the pixels of the view
    * @option event.pixelRatio {Number} the device pixels per pixel
    * @option event.view {View} the view drawn over
    *
