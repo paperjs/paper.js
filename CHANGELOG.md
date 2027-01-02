@@ -1,5 +1,75 @@
 # Change Log
 
+## `1.0.0-rc.12`
+
+### Added
+
+- Add `Project#focusedGroup`, a focus mode to edit inside one group or layer.
+  Views draw all else dimmed, `project.hitTest()`, mouse events and `event.item`
+  of tools stay inside of the group, and new items are added to it. It isn't
+  part of saved or exported projects.
+- Add `settings.unfocusedOpacity`, the opacity of all around the focused group,
+  `0.5` by default.
+- Add `paper/legacy` with `convertJson()`, which converts JSON of versions before
+  1.0, e.g. `project.importJson(convertJson(json))`.
+- Add `Segment#pen`, the stop of the path's `penProfile` at the segment, e.g.
+  `path.segments[1].pen = { scale: 2, angle: 30 }`.
+- Add `Path#pen`, one pen for the whole path, e.g.
+  `path.pen = { ratio: 0.3, angle: -35 }`.
+
+### Changed
+
+- Write types in JSON as objects instead of lists, e.g. `{ "$Path": { … } }` for
+  `["Path", { … }]`, and references as `{ "$": 0 }`. JSON of older versions needs
+  to be converted with `convertJson()`, and throws an error if it isn't.
+- Throw an error when JSON refers to unknown classes or definitions. They came
+  back as lists or `undefined`.
+- Throw an error in `registerClasses()` for names with a meaning in JSON.
+- Rename `Path#strokeProfile` to `penProfile`, `StrokeProfileStop` to `PenStop`,
+  and its `width` and `aspect` to `scale` and `ratio`, also in `paper/offset`.
+  JSON of older versions still loads, once converted.
+- Rename `Path#getStrokeProfileAt()` to `getPenAt()`, which also takes a
+  `CurveLocation`.
+- Ease the pen only where the path runs through its stop without a corner, and
+  change it in straight lines at corners and at the ends of open paths. It eased
+  everywhere before, as it still does with `smooth: true`, and in JSON of older
+  versions.
+- Boolean operations, `getIntersections()`, `getCrossings()` and `intersects()`
+  compare items as they appear in the project, also if their parents keep
+  different matrices with `applyMatrix: false`. These were ignored before. Items
+  without a parent are still taken in the coordinates of the other one.
+
+### Fixed
+
+- Fix items that the SVG renderer also kept drawing on their own after they were
+  moved into groups with effects.
+- Keep lists in `item.data`, and in other data that `exportJson()` writes, that
+  look like references or types in JSON. `['#ff0000']` came back as `undefined`,
+  and `['Path', {}]` as a path.
+- Import gradients and symbol, pattern and swatch definitions again that were
+  exported on their own or in `item.data`, which threw.
+- Keep the colors of runs when setting `TextItem#runs` to those of another text.
+- Keep the stops of a path's profile at the segments that the results of boolean
+  operations start at. Some were lost through rounding.
+- Fix gaps in strokes at steps of their profile, where the pen grows or shrinks
+  up to the step.
+- Keep the names of the children when cloning groups, layers and symbol
+  definitions. A child named `'Leaf'` came back as `'Leaf 1'`, and wasn't found
+  through `copy.children['Leaf']`.
+- Fix `getCrossings()`, `isCrossing()` and `isTouching()` of paths that keep a
+  rotated, scaled or skewed matrix with `applyMatrix: false`, which compared
+  the curves without it.
+- Keep styles in JSON that the content of symbol and pattern definitions sets to
+  their defaults, such as `strokeColor: null` or `strokeWidth: 1`. They were left
+  out, so that after `importJson()`, the content took these styles from its symbol
+  items.
+- Throw a clear error when a symbol is placed inside its own definition, also
+  through groups or other symbols, instead of overflowing the stack.
+- Keep bevel joins, and miter joins beyond the limit, at corners where the pen
+  of a path starts to change. They were drawn round.
+- End the stroke straight across where the pen of a closed path changes abruptly
+  at its start. The wider pen bulged out on both sides.
+
 ## `1.0.0-rc.11`
 
 ### Added
