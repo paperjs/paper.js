@@ -1,5 +1,12 @@
 # Change Log
 
+## `0.17.2`
+
+### Fixed
+
+- Fix error when loading Paper.js on Node.js with jsdom 31.3 and `canvas`
+  installed (#3115).
+
 ## `0.17.1`
 
 ### Security
