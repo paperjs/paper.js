@@ -1,6 +1,7 @@
 import { Item, Layer, Matrix, PaperScopeItem, Point, ProjectDefinitions, Style, View } from '../internal.ts';
 import type { RendererPreference } from '../core/renderers.ts';
-import type { DrawParam } from './draw.ts';
+import type { DrawParam, FocusPath } from './draw.ts';
+import type { Group } from './Group.ts';
 import type { PointLike } from '../basic/Point.ts';
 import type { HostDefinition, Hosting } from './hosting.ts';
 import type { PatternDefinition } from '../style/PatternDefinition.ts';
@@ -48,6 +49,7 @@ export declare class Project extends PaperScopeItem {
     _children: Layer[];
     _namedChildren: Record<string, Layer[]>;
     _activeLayer: Layer | null;
+    _focusedGroup: Group | null;
     _currentStyle: Style;
     _hosting: Hosting | null;
     _view: View | null;
@@ -207,6 +209,24 @@ export declare class Project extends PaperScopeItem {
      * layer by default.
      */
     get activeLayer(): Layer;
+    /**
+     * The group that is being edited in focus mode, or `null` if the project
+     * isn't in this mode. While it is set, views draw all else dimmed, with the
+     * opacity of `settings.unfocusedOpacity`, see {@link PaperScope#settings},
+     * {@link #hitTest(point[, options])} only finds what is inside of it, and new
+     * items are created in it instead of in the {@link #activeLayer}. It isn't
+     * saved or exported, and is `null` again once the group is removed.
+     *
+     * This is meant for apps that draw the project in a view. Hosts that draw
+     * their document themselves don't dim anything.
+     *
+     * As in any group, the coordinates of new items are those of the group. If it
+     * has a matrix of its own, see {@link Item#applyMatrix}, use {@link
+     * Item#globalToLocal(point)} for points of the project, e.g. of events.
+     */
+    get focusedGroup(): Group | null;
+    set focusedGroup(group: Group | null);
+    _getFocusPath(toDraw?: boolean): FocusPath | null;
     /**
      * The symbol, pattern and swatch definitions that the items in the project
      * use, e.g. `project.definitions.symbols`.

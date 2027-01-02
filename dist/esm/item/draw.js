@@ -15,6 +15,65 @@ const zeroPoint = new Point();
 const pathCoords = [];
 const positionDeltas = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 export const defaultSelectedColor = '#009dec';
+export function getDimming(project) {
+    const path = project._getFocusPath(true);
+    const phases = ['below', 'inside', 'above'];
+    return (path && {
+        path,
+        opacity: clamp(project._scope.settings.unfocusedOpacity, 0, 1),
+        // Leave out the sides on which nothing is drawn:
+        phases: phases.filter(phase => (phase === 'inside' ||
+            [...path].some(([owner, child]) => (child && (phase === 'below'
+                ? child._index > 0 || child._parent?.responds('draw')
+                : child._index < owner._children.length - 1)))))
+    });
+}
+// Returns the range of the children to draw in the phase of the dimming,
+// including the one that leads to the group, which skips itself where it isn't
+// drawn, see drawItem():
+export function getDrawnRange(owner, dimming) {
+    const phase = dimming?.phase;
+    const index = phase && dimming.path.get(owner)?._index;
+    return {
+        from: index != null && phase !== 'below' ? index : 0,
+        to: index != null && phase !== 'above' ? index + 1 : owner._children.length
+    };
+}
+// Yields the context and the parameters to draw each phase of the dimming
+// with. What lies below the group is then faded in place, as the canvas holds
+// nothing else yet, while what lies above it needs a canvas of its own:
+export function* drawPhases(ctx, param) {
+    const { dimming } = param;
+    if (dimming) {
+        const { width, height } = ctx.canvas;
+        for (const phase of dimming.phases) {
+            const above = phase === 'above' ? takeLargeContext(new Size(width, height)) : null;
+            above?.setTransform(ctx.getTransform());
+            yield [
+                above ?? ctx,
+                Object.assign(Object.create(param), { dimming: { ...dimming, phase } })
+            ];
+            if (phase !== 'inside') {
+                ctx.save();
+                ctx.setTransform(1, 0, 0, 1, 0, 0);
+                ctx.globalAlpha = dimming.opacity;
+                if (above) {
+                    ctx.drawImage(above.canvas, 0, 0);
+                    keepLargeContext(above);
+                }
+                else {
+                    ctx.globalCompositeOperation = 'destination-in';
+                    ctx.fillStyle = 'black';
+                    ctx.fillRect(0, 0, width, height);
+                }
+                ctx.restore();
+            }
+        }
+    }
+    else {
+        yield [ctx, param];
+    }
+}
 export function createDrawState(version) {
     return {
         version,
@@ -47,6 +106,21 @@ export function releaseLargeCanvases() {
         largeCanvases.splice(0).forEach(releaseCanvas);
     }
     hasTakenLarge = false;
+}
+function takeLargeContext(size) {
+    hasTakenLarge = true;
+    const index = largeCanvases.findIndex(({ canvas }) => size.equals(canvas));
+    const [ctx] = index >= 0 ? largeCanvases.splice(index, 1) : [];
+    if (ctx) {
+        resetContext(ctx);
+    }
+    return ctx ?? getContext(size);
+}
+// Keeps the large canvas, in place of the oldest if there are enough:
+function keepLargeContext(ctx) {
+    if (largeCanvases.push(ctx) > maxLargeCanvases) {
+        releaseCanvas(largeCanvases.shift());
+    }
 }
 // Returns the size of the shared canvases for a canvas that is drawn into.
 // Items that cover it take a pixel more, see drawItem():
@@ -625,6 +699,19 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         isolation.depth = max(outer, depth);
         return;
     }
+    // The owners of the focused group take part in all phases of the dimming, or
+    // go through them on their own canvas. The group is only drawn inside:
+    const { dimming } = param;
+    const phase = dimming?.phase;
+    const focused = dimming?.path.get(item);
+    const isInPhases = !!focused && isDirect;
+    if (phase &&
+        phase !== 'inside' &&
+        focused !== undefined &&
+        !isInPhases) {
+        matrices.pop();
+        return;
+    }
     const isTarget = target?.item === item;
     const pixelRatio = param.pixelRatio || 1;
     // Set when drawing into a temporary canvas, not directly:
@@ -768,28 +855,17 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
                 !isKept &&
                 itemSize.width <= size.width &&
                 itemSize.height <= size.height);
-            if (isLarge) {
-                hasTakenLarge = true;
-                const kept = largeCanvases.pop();
-                const canvas = kept?.canvas;
-                if (canvas?.width === size.width && canvas.height === size.height) {
-                    ctx = kept;
-                    resetContext(ctx);
-                }
-                else {
-                    releaseCanvas(kept ?? null);
-                    ctx = getContext(size);
-                }
-            }
-            else {
-                ctx = getContext(itemSize, { minimum: true });
-            }
+            ctx = isLarge
+                ? takeLargeContext(size)
+                : getContext(itemSize, { minimum: true });
         }
         if (pixelRatio !== 1) {
             ctx.scale(pixelRatio, pixelRatio);
         }
     }
-    const hasDraw = !isFresh && item.responds('draw');
+    const hasDraw = (!isFresh &&
+        item.responds('draw') &&
+        !(isInPhases && phase !== 'below'));
     // Since globalMatrix does not take the view's matrix into account (we
     // could have multiple views with different zooms), we may have to prepend
     // the view's matrix when drawing non-directly, with non-scaling strokes,
@@ -888,6 +964,11 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
             // its coordinates, see Item#effects:
             drawItem(output, ctx, Object.assign(Object.create(drawParam), { updateMatrix: false }));
         }
+        else if (focused && !isDirect) {
+            for (const [phaseCtx, phaseParam] of drawPhases(ctx, drawParam)) {
+                item._draw(phaseCtx, phaseParam, strokeMatrix);
+            }
+        }
         else {
             item._draw(ctx, drawParam, strokeMatrix);
         }
@@ -922,8 +1003,8 @@ export function drawItem(item, ctx, param, parentStrokeMatrix) {
         }
         // Return the temporary context, so it can be reused, unless the
         // group keeps it as its buffer:
-        if (isLarge && largeCanvases.length < maxLargeCanvases) {
-            largeCanvases.push(ctx);
+        if (isLarge) {
+            keepLargeContext(ctx);
         }
         else if (!buffer && !area) {
             releaseCanvas(ctx);

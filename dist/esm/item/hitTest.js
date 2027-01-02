@@ -42,10 +42,13 @@ function getOptions(owner, options) {
 export function hitTestChildren(owner, point, options, viewMatrix, exclude) {
     const children = owner._children;
     if (children) {
+        // Around the focused group, only follow the child that leads to it:
+        const focused = options._focusPath?.get(owner);
         // Loop backwards, so items that get drawn last are tested first.
         for (let i = children.length - 1; i >= 0; i--) {
             const child = children[i];
             const result = (child !== exclude &&
+                (!focused || child === focused) &&
                 child._hitTest(point, options, viewMatrix));
             // Only return the found result if we're not asked to collect
             // all matches through hitTestAll()
@@ -141,7 +144,8 @@ export function hitTestItem(item, point, options, parentViewMatrix) {
     // guides and selected items if that's required.
     const shouldCheckSelf = !(options.guides && !item._guide ||
         options.selected && !(item.selected || options._isSelected) ||
-        options.class && !(item instanceof options.class));
+        options.class && !(item instanceof options.class) ||
+        options._focusPath?.has(item));
     const { match } = options;
     // Set before checkPoint() reads a part of it:
     let bounds;

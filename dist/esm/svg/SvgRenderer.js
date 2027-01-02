@@ -39,6 +39,10 @@ export class SvgRenderer {
     #dirtyAll = true;
     #drawnMatrix = null;
     #preventedItems = new Set();
+    #focusPath = null;
+    // The elements that dim what lies below and above the focused group, in each
+    // of its owners:
+    #dimmed = new Map();
     #warnedBlendMode = false;
     constructor(view, element) {
         this.#view = view;
@@ -134,6 +138,7 @@ export class SvgRenderer {
             const hosting = project._hosting;
             if (!hosting || hosting.shouldDrawItems) {
                 this.#definitions.beginFrame();
+                this.#focusPath = project._getFocusPath(true);
                 if (force || this.#dirtyAll) {
                     this.#syncAll(project, !!force);
                 }
@@ -165,12 +170,15 @@ export class SvgRenderer {
         const dirty = this.#dirty;
         // Unmount items that were removed from this project:
         for (const item of [...this.#entries.keys()]) {
-            if (item._project !== project || !item.isInserted() || item._clipMask) {
+            if (item._project !== project ||
+                !item.isInserted() ||
+                item._clipMask ||
+                this.#isInsideEffect(item)) {
                 this.#unmountItem(item);
             }
         }
-        const syncContainer = (items, parentElement) => {
-            for (const item of items) {
+        const syncContainer = (owner, parentElement) => {
+            for (const item of owner._children) {
                 if (item._clipMask) {
                     if (this.#entries.has(item)) {
                         this.#unmountItem(item);
@@ -185,12 +193,12 @@ export class SvgRenderer {
                     this.#updateItem(item, entry, force ? ~0 : dirty.get(item));
                 }
                 if (entry?.isContainer) {
-                    syncContainer(item._children, entry.element);
+                    syncContainer(item, entry.element);
                 }
             }
-            this.#syncChildOrder(items, parentElement);
+            this.#syncChildOrder(owner, parentElement);
         };
-        syncContainer(project._children, this.#root);
+        syncContainer(project, this.#root);
         dirty.clear();
     }
     #syncDirty(project) {
@@ -221,8 +229,10 @@ export class SvgRenderer {
             : [...dirty.entries()];
         dirty.clear();
         for (const [item, flags] of items) {
-            // Skip items whose ancestor is rendered as a non-container effect:
+            // Items inside of effects are part of their output, also those that were
+            // just moved there:
             if (this.#isInsideEffect(item)) {
+                this.#unmountItem(item);
                 continue;
             }
             const entry = this.#entries.get(item);
@@ -235,51 +245,49 @@ export class SvgRenderer {
             else if (flags !== ChangeFlag.STRUCTURE) {
                 const wasContainer = entry.isContainer;
                 this.#updateItem(item, entry, flags);
-                if (wasContainer && !entry.isContainer) {
-                    // Group gained an effect replacement; unmount its live children:
-                    for (const child of item._children) {
-                        this.#unmountItem(child);
-                    }
-                }
-                else if (!wasContainer && entry.isContainer) {
+                if (!wasContainer && entry.isContainer) {
                     // Group lost an effect replacement; mount its live children:
-                    for (const child of item._children) {
-                        if (!child._clipMask) {
-                            this.#mountTree(child);
-                        }
-                    }
-                    parentsToOrder.add(item);
+                    this.#mountChildren(item, entry);
                 }
             }
         }
         // 3. Reconcile child element order only for containers with structure edits:
         for (const owner of parentsToOrder) {
             if (owner === project) {
-                this.#syncChildOrder(project._children, this.#root);
+                this.#syncChildOrder(project, this.#root);
             }
             else {
                 const parentEntry = this.#entries.get(owner);
                 if (parentEntry?.isContainer) {
-                    this.#syncChildOrder(owner._children, parentEntry.element);
+                    this.#syncChildOrder(owner, parentEntry.element);
                 }
             }
         }
     }
-    #syncChildOrder(items, parentElement) {
-        let expected = parentElement.firstElementChild;
-        for (const item of items) {
-            if (item._clipMask) {
-                continue;
+    #syncChildOrder(owner, parentElement) {
+        const getElements = (items) => items.flatMap(item => item._clipMask ? [] : (this.#entries.get(item)?.element ?? []));
+        const children = owner._children;
+        const focused = this.#focusPath?.get(owner);
+        let dimmed = this.#dimmed.get(owner);
+        if (focused) {
+            if (!dimmed) {
+                dimmed = [0, 1].map(() => this.#document.createElementNS(svgNamespace, 'g'));
+                this.#dimmed.set(owner, dimmed);
             }
-            const entry = this.#entries.get(item);
-            if (entry) {
-                if (entry.element !== expected) {
-                    parentElement.insertBefore(entry.element, expected);
-                }
-                else {
-                    expected = expected.nextElementSibling;
-                }
+            const { unfocusedOpacity } = this.#view._project._scope.settings;
+            for (const element of dimmed) {
+                setSvgAttribute(element, 'opacity', `${unfocusedOpacity}`);
             }
+            const [below, above] = dimmed;
+            const index = focused._index;
+            orderElements(below, getElements(children.slice(0, index)));
+            orderElements(above, getElements(children.slice(index + 1)));
+            orderElements(parentElement, [below, ...getElements([focused]), above]);
+        }
+        else {
+            orderElements(parentElement, getElements(children));
+            dimmed?.forEach(element => element.remove());
+            this.#dimmed.delete(owner);
         }
     }
     #isInsideEffect(item) {
@@ -294,16 +302,17 @@ export class SvgRenderer {
     #mountTree(item) {
         const entry = this.#mountItem(item);
         if (entry?.isContainer) {
-            for (const child of item._children) {
-                if (!child._clipMask) {
-                    const childEntry = this.#entries.get(child) ?? this.#mountTree(child);
-                    if (childEntry) {
-                        entry.element.appendChild(childEntry.element);
-                    }
-                }
-            }
+            this.#mountChildren(item, entry);
         }
         return entry;
+    }
+    #mountChildren(item, entry) {
+        for (const child of item._children) {
+            if (!child._clipMask && !this.#entries.has(child)) {
+                this.#mountTree(child);
+            }
+        }
+        this.#syncChildOrder(item, entry.element);
     }
     #mountItem(item) {
         const node = this.#exportItem(item, ~0);
@@ -333,6 +342,12 @@ export class SvgRenderer {
         if (nextElement !== entry.element && this.#preventedItems.has(item)) {
             nextElement.style.display = 'none';
         }
+        if (entry.isContainer && !nextIsContainer) {
+            // Group gained an effect replacement; unmount its live children:
+            for (const child of item._children) {
+                this.#unmountItem(child);
+            }
+        }
         entry.element = nextElement;
         entry.node = nextNode;
         entry.isContainer = nextIsContainer;
@@ -345,6 +360,7 @@ export class SvgRenderer {
         }
         this.#definitions.release(item);
         this.#preventedItems.delete(item);
+        this.#dimmed.delete(item);
         if (item instanceof Group) {
             for (const child of item._children) {
                 this.#unmountItem(child);
@@ -358,6 +374,7 @@ export class SvgRenderer {
         this.#root.textContent = '';
         this.#definitions.clear();
         this.#preventedItems.clear();
+        this.#dimmed.clear();
     }
     #exportItem(item, flags) {
         const node = this.#definitions.track(item, flags !== ChangeFlag.TRANSFORM, () => exportSvgNode(item, {
@@ -526,6 +543,19 @@ class LiveSvgDefinitions extends SvgDefinitions {
             if (!this.#defs.firstChild) {
                 this.#defs.remove();
             }
+        }
+    }
+}
+// Places the elements first in the parent and in this order, only moving those
+// that aren't there yet:
+function orderElements(parent, elements) {
+    let expected = parent.firstElementChild;
+    for (const element of elements) {
+        if (element === expected) {
+            expected = expected.nextElementSibling;
+        }
+        else {
+            parent.insertBefore(element, expected);
         }
     }
 }

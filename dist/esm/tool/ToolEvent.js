@@ -145,10 +145,11 @@ export class ToolEvent extends PointerEvent {
             const result = this.tool.scope.project.hitTest(this.point);
             if (result) {
                 let { item } = result;
-                // Find group parent, but exclude layers
+                const { focusedGroup } = this.tool.scope.project;
+                // Find group parent, but exclude layers, and stay in the focused group:
                 let parent = item._parent;
-                while (parent instanceof Group && !(parent instanceof Layer) ||
-                    parent instanceof CompoundPath) {
+                while (parent !== focusedGroup && (parent instanceof Group && !(parent instanceof Layer) ||
+                    parent instanceof CompoundPath)) {
                     item = parent;
                     parent = parent._parent;
                 }

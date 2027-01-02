@@ -4,6 +4,7 @@ import type { Point } from '../basic/Point.ts';
 import type { Color } from '../style/Color.ts';
 import type { CurveLocation } from '../path/CurveLocation.ts';
 import type { Segment } from '../path/Segment.ts';
+import type { FocusPath } from './draw.ts';
 import type { Item } from './Item.ts';
 import type { Size } from '../basic/Size.ts';
 export type HitType = 'segment' | 'handle-in' | 'handle-out' | 'curve' | 'stroke' | 'fill' | 'bounds' | 'center' | 'position' | 'pixel';
@@ -29,6 +30,7 @@ export type HitTestOptions = {
     all?: HitResult[];
     _tolerancePadding?: Size;
     _viewMatrix?: Matrix | null;
+    _focusPath?: FocusPath | null;
     _viewMatrixInverse?: Matrix | null;
 };
 /**

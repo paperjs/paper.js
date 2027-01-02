@@ -31,7 +31,22 @@ export type DrawParam = {
         item: Item;
         shelf: Shelf;
     };
+    dimming?: Dimming | null;
 };
+export type FocusPath = Map<Item | Project, Item | null>;
+type DimmingPhase = 'below' | 'inside' | 'above';
+export type Dimming = {
+    path: FocusPath;
+    opacity: number;
+    phases: DimmingPhase[];
+    phase?: DimmingPhase;
+};
+export declare function getDimming(project: Project): Dimming | null;
+export declare function getDrawnRange(owner: Item | Project, dimming?: Dimming | null): {
+    from: number;
+    to: number;
+};
+export declare function drawPhases(ctx: CanvasRenderingContext2D, param: DrawParam): Generator<[CanvasRenderingContext2D, DrawParam]>;
 export type DrawState = {
     version: number;
     isolations: number;

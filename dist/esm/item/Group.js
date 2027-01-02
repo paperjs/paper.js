@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  */
-import { ChangeFlag, Item, clipToGeometry, drawGeometry, drawItem, drawItemSelected, isItemShown, groupStyleDefaults, isPlainObject, registerClasses, transformItem } from "../internal.js";
+import { ChangeFlag, Item, clipToGeometry, drawGeometry, drawItem, drawItemSelected, getDrawnRange, isItemShown, groupStyleDefaults, isPlainObject, registerClasses, transformItem } from "../internal.js";
 /**
  * A Group is a collection of items. When you transform a Group, its children
  * are treated as a single unit without changing their relative positions.
@@ -256,7 +256,7 @@ export class Group extends Item {
         }
         // Drawn in steps, the group only draws some of its children in each:
         const children = this._children;
-        const { from = 0, to = children.length } = param.range ?? {};
+        const { from, to } = param.range ?? getDrawnRange(this, param.dimming);
         // Children drawn on a canvas of their own clip it again, see drawItem():
         param = Object.assign(Object.create(param), { clipItem, range: undefined });
         for (let i = from; i < to; i++) {

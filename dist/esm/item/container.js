@@ -38,7 +38,7 @@ export function insertItems(owner, index, items) {
  */
 export function insertItem(owner, index, item) {
     const container = owner instanceof Project && !(item instanceof Layer)
-        ? owner.activeLayer
+        ? (owner._focusedGroup ?? owner.activeLayer)
         : owner;
     return container && insertItems(container, index, [item])?.[0] || null;
 }
@@ -64,6 +64,7 @@ export function moveItems(owner, index, items) {
     const project = parent ? parent._project : owner;
     const move = () => {
         const active = project._activeLayer;
+        const focusedGroup = project._focusedGroup;
         // Remove the items from their parents first, since they might be inserted
         // into their own parents, affecting indices. Don't notify them yet, as
         // we're doing so after adding them to the new owner below. Start with the
@@ -93,6 +94,10 @@ export function moveItems(owner, index, items) {
         }
         else if (!parent) {
             project._activeLayer ??= items[0];
+        }
+        // As does the focused group, unless it moves to another project:
+        if (focusedGroup?.isInserted() && focusedGroup._project === project) {
+            project._focusedGroup = focusedGroup;
         }
         owner._changed(ChangeFlag.CHILDREN);
         return items;
@@ -131,6 +136,9 @@ export function removeItems(owner, start = 0, end) {
  */
 export function updateActiveLayer(owner, index) {
     const project = owner instanceof Item ? owner._project : owner;
+    if (project._focusedGroup?.isInserted() === false) {
+        project.focusedGroup = null;
+    }
     const active = project._activeLayer;
     if (active && !active.isInserted()) {
         const children = owner._children;

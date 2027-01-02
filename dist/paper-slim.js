@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Jan 2 00:58:28 2027 +0100
+ * Date: Sat Jan 2 00:27:34 2027 +0100
  */
 var paper = (function() {
 
@@ -12516,6 +12516,9 @@ var paper = (function() {
 		*     {@link Item#transform(matrix, options)}, `strokes`, `gradients` and
 		*     `patterns`, for all transformations of items that leave them out,
 		*     e.g. `settings.transform.patterns = false`
+		* @option [settings.unfocusedOpacity=0.5] {Number} the opacity with which
+		*     views draw all around the {@link Project#focusedGroup}, between `0` and
+		*     `1`, used the next time that they draw all
 		*/
 		settings = {
 			applyMatrix: true,
@@ -12523,7 +12526,8 @@ var paper = (function() {
 			handleSize: 4,
 			segmentSize: null,
 			hitTolerance: 0,
-			transform: {}
+			transform: {},
+			unfocusedOpacity: .5
 		};
 		/**
 		* The list of all open projects within the current Paper.js context.
@@ -15656,7 +15660,7 @@ var paper = (function() {
 	* @private
 	*/
 	function insertItem(owner, index, item) {
-		const container = owner instanceof Project && !(item instanceof Layer) ? owner.activeLayer : owner;
+		const container = owner instanceof Project && !(item instanceof Layer) ? owner._focusedGroup ?? owner.activeLayer : owner;
 		return container && insertItems(container, index, [item])?.[0] || null;
 	}
 	/**
@@ -15678,6 +15682,7 @@ var paper = (function() {
 		const project = parent ? parent._project : owner;
 		const move = () => {
 			const active = project._activeLayer;
+			const focusedGroup = project._focusedGroup;
 			for (let i = items.length - 1; i >= 0; i--) items[i]._remove({ notifySelf: false });
 			splice(owner._children, items, index, 0);
 			for (const item of items) {
@@ -15690,6 +15695,7 @@ var paper = (function() {
 			}
 			if (active?.isInserted()) project._activeLayer = active;
 			else if (!parent) project._activeLayer ??= items[0];
+			if (focusedGroup?.isInserted() && focusedGroup._project === project) project._focusedGroup = focusedGroup;
 			owner._changed(ChangeFlag.CHILDREN);
 			return items;
 		};
@@ -15725,6 +15731,7 @@ var paper = (function() {
 	*/
 	function updateActiveLayer(owner, index) {
 		const project = owner instanceof Item ? owner._project : owner;
+		if (project._focusedGroup?.isInserted() === false) project.focusedGroup = null;
 		const active = project._activeLayer;
 		if (active && !active.isInserted()) {
 			const children = owner._children;
@@ -15946,7 +15953,7 @@ var paper = (function() {
 			const clipItem = this._getClipItem();
 			if (clipItem && !param.isCollecting) clipToGeometry(clipItem, ctx);
 			const children = this._children;
-			const { from = 0, to = children.length } = param.range ?? {};
+			const { from, to } = param.range ?? getDrawnRange(this, param.dimming);
 			param = Object.assign(Object.create(param), {
 				clipItem,
 				range: void 0
@@ -17701,6 +17708,7 @@ var paper = (function() {
 		_children = [];
 		_namedChildren = Object.create(null);
 		_activeLayer = null;
+		_focusedGroup = null;
 		_currentStyle;
 		_hosting = null;
 		_view;
@@ -17926,6 +17934,43 @@ var paper = (function() {
 			});
 		}
 		/**
+		* The group that is being edited in focus mode, or `null` if the project
+		* isn't in this mode. While it is set, views draw all else dimmed, with the
+		* opacity of `settings.unfocusedOpacity`, see {@link PaperScope#settings},
+		* {@link #hitTest(point[, options])} only finds what is inside of it, and new
+		* items are created in it instead of in the {@link #activeLayer}. It isn't
+		* saved or exported, and is `null` again once the group is removed.
+		*
+		* This is meant for apps that draw the project in a view. Hosts that draw
+		* their document themselves don't dim anything.
+		*
+		* As in any group, the coordinates of new items are those of the group. If it
+		* has a matrix of its own, see {@link Item#applyMatrix}, use {@link
+		* Item#globalToLocal(point)} for points of the project, e.g. of events.
+		*/
+		get focusedGroup() {
+			return this._focusedGroup;
+		}
+		set focusedGroup(group) {
+			if (group && !(group.isInserted() && group._project === this)) throw new Error("Unable to focus a group outside of the project.");
+			if (group !== this._focusedGroup) {
+				this._focusedGroup = group;
+				this._view?._invalidate();
+			}
+		}
+		_getFocusPath(toDraw = false) {
+			const group = this._focusedGroup;
+			const path = /* @__PURE__ */ new Map();
+			for (let item = group; item; item = item._parent) {
+				if (item === group || toDraw && item._hasEffects()) {
+					path.clear();
+					path.set(item, null);
+				}
+				path.set(item._parent ?? this, item);
+			}
+			return group && path;
+		}
+		/**
 		* The symbol, pattern and swatch definitions that the items in the project
 		* use, e.g. `project.definitions.symbols`.
 		*/
@@ -18088,6 +18133,7 @@ var paper = (function() {
 			return hitTestAll(this, point, options);
 		}
 		_hitTest(point, options, viewMatrix) {
+			options._focusPath = this._getFocusPath();
 			return hitTestChildren(this, point, options, viewMatrix);
 		}
 		/**
@@ -18590,24 +18636,30 @@ var paper = (function() {
 				viewMatrix: matrix.isIdentity() ? null : matrix,
 				matrices: [new Matrix()],
 				updateMatrix: true,
+				dimming: view ? getDimming(this) : null,
 				...update
 			};
 			const shelves = count ? [] : void 0;
 			try {
 				if (this._isolations >= 32 || this._hasLargeIsolations) yield* drawIsolatedItems(this._children, ctx, param, shelves);
-				for (const layer of this._children) if (count && layer._children.length > count && canDrawInSteps(layer)) {
-					const { length } = layer._children;
-					for (let from = 0; from < length; from += count) {
-						const to = Math.min(from + count, length);
-						drawItem(layer, ctx, Object.assign(Object.create(param), { range: {
-							from,
-							to
-						} }));
-						yield;
+				for (const [phaseCtx, phaseParam] of drawPhases(ctx, param)) {
+					const { dimming } = phaseParam;
+					const layers = getDrawnRange(this, dimming);
+					for (const layer of this._children.slice(layers.from, layers.to)) {
+						const { from: start, to: end } = getDrawnRange(layer, dimming);
+						if (count && end - start > count && canDrawInSteps(layer)) for (let from = start; from < end; from += count) {
+							const range = {
+								from,
+								to: Math.min(from + count, end)
+							};
+							drawItem(layer, phaseCtx, Object.assign(Object.create(phaseParam), { range }));
+							yield;
+						}
+						else {
+							drawItem(layer, phaseCtx, phaseParam);
+							yield;
+						}
 					}
-				} else {
-					drawItem(layer, ctx, param);
-					yield;
 				}
 			} finally {
 				if (shelves) releaseShelves(shelves);
@@ -18776,10 +18828,13 @@ var paper = (function() {
 	}
 	function hitTestChildren(owner, point, options, viewMatrix, exclude) {
 		const children = owner._children;
-		if (children) for (let i = children.length - 1; i >= 0; i--) {
-			const child = children[i];
-			const result = child !== exclude && child._hitTest(point, options, viewMatrix);
-			if (result && !options.all) return result;
+		if (children) {
+			const focused = options._focusPath?.get(owner);
+			for (let i = children.length - 1; i >= 0; i--) {
+				const child = children[i];
+				const result = child !== exclude && (!focused || child === focused) && child._hitTest(point, options, viewMatrix);
+				if (result && !options.all) return result;
+			}
 		}
 		return null;
 	}
@@ -18822,7 +18877,7 @@ var paper = (function() {
 			const rect = getItemBounds(item, null, hitTestBoundsOptions);
 			if (localPoint.x < rect.x - padX || localPoint.x > rect.x + rect.width + padX || localPoint.y < rect.y - padY || localPoint.y > rect.y + rect.height + padY) return null;
 		}
-		const shouldCheckSelf = !(options.guides && !item._guide || options.selected && !(item.selected || options._isSelected) || options.class && !(item instanceof options.class));
+		const shouldCheckSelf = !(options.guides && !item._guide || options.selected && !(item.selected || options._isSelected) || options.class && !(item instanceof options.class) || options._focusPath?.has(item));
 		const { match } = options;
 		let bounds;
 		let result = null;
@@ -18889,6 +18944,54 @@ var paper = (function() {
 		[-1, 0]
 	];
 	const defaultSelectedColor = "#009dec";
+	function getDimming(project) {
+		const path = project._getFocusPath(true);
+		return path && {
+			path,
+			opacity: clamp(project._scope.settings.unfocusedOpacity, 0, 1),
+			phases: [
+				"below",
+				"inside",
+				"above"
+			].filter((phase) => phase === "inside" || [...path].some(([owner, child]) => child && (phase === "below" ? child._index > 0 || child._parent?.responds("draw") : child._index < owner._children.length - 1)))
+		};
+	}
+	function getDrawnRange(owner, dimming) {
+		const phase = dimming?.phase;
+		const index = phase && dimming.path.get(owner)?._index;
+		return {
+			from: index != null && phase !== "below" ? index : 0,
+			to: index != null && phase !== "above" ? index + 1 : owner._children.length
+		};
+	}
+	function* drawPhases(ctx, param) {
+		const { dimming } = param;
+		if (dimming) {
+			const { width, height } = ctx.canvas;
+			for (const phase of dimming.phases) {
+				const above = phase === "above" ? takeLargeContext(new Size(width, height)) : null;
+				above?.setTransform(ctx.getTransform());
+				yield [above ?? ctx, Object.assign(Object.create(param), { dimming: {
+					...dimming,
+					phase
+				} })];
+				if (phase !== "inside") {
+					ctx.save();
+					ctx.setTransform(1, 0, 0, 1, 0, 0);
+					ctx.globalAlpha = dimming.opacity;
+					if (above) {
+						ctx.drawImage(above.canvas, 0, 0);
+						keepLargeContext(above);
+					} else {
+						ctx.globalCompositeOperation = "destination-in";
+						ctx.fillStyle = "black";
+						ctx.fillRect(0, 0, width, height);
+					}
+					ctx.restore();
+				}
+			}
+		} else yield [ctx, param];
+	}
 	function createDrawState(version) {
 		return {
 			version,
@@ -18906,6 +19009,16 @@ var paper = (function() {
 	function releaseLargeCanvases() {
 		if (!hasTakenLarge) largeCanvases.splice(0).forEach(releaseCanvas);
 		hasTakenLarge = false;
+	}
+	function takeLargeContext(size) {
+		hasTakenLarge = true;
+		const index = largeCanvases.findIndex(({ canvas }) => size.equals(canvas));
+		const [ctx] = index >= 0 ? largeCanvases.splice(index, 1) : [];
+		if (ctx) resetContext(ctx);
+		return ctx ?? getContext(size);
+	}
+	function keepLargeContext(ctx) {
+		if (largeCanvases.push(ctx) > maxLargeCanvases) releaseCanvas(largeCanvases.shift());
 	}
 	function getPageSize({ width, height }) {
 		return new Size(min$15(width + 1, maxPageSize), min$15(height + 1, maxPageSize));
@@ -19237,6 +19350,14 @@ var paper = (function() {
 			isolation.depth = max$14(outer, depth);
 			return;
 		}
+		const { dimming } = param;
+		const phase = dimming?.phase;
+		const focused = dimming?.path.get(item);
+		const isInPhases = !!focused && isDirect;
+		if (phase && phase !== "inside" && focused !== void 0 && !isInPhases) {
+			matrices.pop();
+			return;
+		}
 		const isTarget = target?.item === item;
 		const pixelRatio = param.pixelRatio || 1;
 		let mainCtx;
@@ -19315,22 +19436,11 @@ var paper = (function() {
 				const isKept = itemSize.width * itemSize.height <= maxKeptArea;
 				if (!isKept) state.hasLargeIsolations = true;
 				isLarge = !!param.view && !isKept && itemSize.width <= size.width && itemSize.height <= size.height;
-				if (isLarge) {
-					hasTakenLarge = true;
-					const kept = largeCanvases.pop();
-					const canvas = kept?.canvas;
-					if (canvas?.width === size.width && canvas.height === size.height) {
-						ctx = kept;
-						resetContext(ctx);
-					} else {
-						releaseCanvas(kept ?? null);
-						ctx = getContext(size);
-					}
-				} else ctx = getContext(itemSize, { minimum: true });
+				ctx = isLarge ? takeLargeContext(size) : getContext(itemSize, { minimum: true });
 			}
 			if (pixelRatio !== 1) ctx.scale(pixelRatio, pixelRatio);
 		}
-		const hasDraw = !isFresh && item.responds("draw");
+		const hasDraw = !isFresh && item.responds("draw") && !(isInPhases && phase !== "below");
 		if (!viewMatrix && (!isDirect || hasDraw)) viewMatrix = getViewMatrix(param);
 		const clip = !isDirect && !isFresh && param.clipItem;
 		const event = hasDraw ? new DrawEvent({
@@ -19367,6 +19477,7 @@ var paper = (function() {
 		if (!isFresh && !event?.prevented) {
 			const drawParam = hasShadow && !isDirect ? Object.assign(Object.create(param), { dontShadow: true }) : param;
 			if (output) drawItem(output, ctx, Object.assign(Object.create(drawParam), { updateMatrix: false }));
+			else if (focused && !isDirect) for (const [phaseCtx, phaseParam] of drawPhases(ctx, drawParam)) item._draw(phaseCtx, phaseParam, strokeMatrix);
 			else item._draw(ctx, drawParam, strokeMatrix);
 		}
 		if (savesContext) ctx.restore();
@@ -19383,7 +19494,7 @@ var paper = (function() {
 			const origin = prevOffset ?? zeroPoint;
 			blend(blendMode, ctx, mainCtx, opacity, itemOffset.subtract(origin).multiply(pixelRatio), itemSize, clip && new Rectangle(clip.point.subtract(origin).multiply(pixelRatio), clip.size.multiply(pixelRatio)), area?.origin);
 			if (hasShadow) mainCtx.restore();
-			if (isLarge && largeCanvases.length < maxLargeCanvases) largeCanvases.push(ctx);
+			if (isLarge) keepLargeContext(ctx);
 			else if (!buffer && !area) releaseCanvas(ctx);
 			param.offset = prevOffset;
 		}
@@ -30001,8 +30112,9 @@ var paper = (function() {
 				const result = this.tool.scope.project.hitTest(this.point);
 				if (result) {
 					let { item } = result;
+					const { focusedGroup } = this.tool.scope.project;
 					let parent = item._parent;
-					while (parent instanceof Group && !(parent instanceof Layer) || parent instanceof CompoundPath) {
+					while (parent !== focusedGroup && (parent instanceof Group && !(parent instanceof Layer) || parent instanceof CompoundPath)) {
 						item = parent;
 						parent = parent._parent;
 					}
