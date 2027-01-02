@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Jan 2 01:30:49 2027 -0800
+ * Date: Fri Jan 1 23:53:04 2027 -0800
  *
  ***
  *
@@ -2690,9 +2690,7 @@ var paper = (function() {
 		* @return the cloned point
 		*/
 		clone() {
-			const point = new Point(this.x, this.y);
-			point.#angle = this.#angle;
-			return point;
+			return new Point(this.x, this.y);
 		}
 		/**
 		* @return a string representation of the point
