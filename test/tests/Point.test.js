@@ -60,6 +60,17 @@ describe('Point', () => {
     equals(point, new Point(0, 20))
   })
 
+  test('normalize(0) keeps the current direction', () => {
+    const point = new Point(0, 10)
+    const zero = point.normalize(0)
+    equals(zero.angle, 90)
+    zero.length = 10
+    equals(zero, point)
+    equals(point.angle, 90)
+    point.x = 10
+    equals(point.normalize(0).angle, 45)
+  })
+
   test('set length', () => {
     const point = new Point(0, 10)
     point.length = 20
