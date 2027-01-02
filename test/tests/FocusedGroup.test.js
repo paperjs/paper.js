@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, onTestFinished } from 'vitest'
-import paper, { Group, Layer, Path } from 'paper'
+import paper, { Group, Layer, Matrix, Path, Point, Tool } from 'paper'
 import { equals, test } from '../helpers.js'
 
 const { abs } = Math
@@ -153,6 +153,194 @@ describe('Project#focusedGroup', () => {
     parent.locked = false
     paper.project.focusedGroup = null
     equals(paper.project.hitTest([5, 20]).item, below)
+  })
+
+  // Returns a focused group that is moved, scaled and turned by its matrix,
+  // and a function that sends the mouse to a point in its coordinates:
+  function focusTransformedGroup() {
+    const { project, view } = paper
+    const group = new Group({ applyMatrix: false })
+    group.matrix = new Matrix().translate(100, 20).rotate(30).scale(2, 3)
+    project.focusedGroup = group
+    const dispatch = (type, x, y, options) =>
+      view.dispatchMouseEvent(type, group.localToGlobal([x, y]), options)
+    return { group, dispatch }
+  }
+
+  test('Tool events have its coordinates', () => {
+    const { group, dispatch } = focusTransformedGroup()
+    const tool = new Tool()
+    onTestFinished(() => tool.remove())
+    const item = Path.rectangle({
+      from: [20, 0],
+      to: [40, 20],
+      fillColor: 'red'
+    })
+    const events = []
+    tool.onMouseDown =
+      tool.onMouseDrag =
+      tool.onMouseUp =
+        event => {
+          events.push(event)
+        }
+    dispatch('mousedown', 30, 10, { time: 1 })
+    dispatch('mousemove', 34, 13, { time: 1.5 })
+    dispatch('mouseup', 34, 13, { time: 2 })
+    const [down, drag, up] = events
+    equals(down.point, new Point(30, 10))
+    equals(down.item === item, true)
+    equals(drag.point, new Point(34, 13))
+    equals(drag.lastPoint, new Point(30, 10))
+    equals(drag.downPoint, new Point(30, 10))
+    equals(drag.middlePoint, new Point(32, 11.5))
+    equals(drag.delta, new Point(4, 3))
+    equals(drag.velocity, new Point(8, 6))
+    equals(up.delta, new Point(4, 3))
+    equals(item.parent === group, true)
+  })
+
+  test('Tools measure their distances in it', () => {
+    const { dispatch } = focusTransformedGroup()
+    const tool = new Tool()
+    onTestFinished(() => tool.remove())
+    tool.fixedDistance = 10
+    const points = []
+    tool.onMouseDrag = ({ point }) => points.push(point)
+    dispatch('mousedown', 0, 0)
+    dispatch('mousemove', 9, 0)
+    dispatch('mousemove', 0, 25)
+    equals(points, [new Point(0, 10), new Point(0, 20)])
+  })
+
+  test('Tools with a maximum distance fire once for shorter moves', () => {
+    const { dispatch } = focusTransformedGroup()
+    const tool = new Tool({ maxDistance: 100 })
+    onTestFinished(() => tool.remove())
+    let calls = 0
+    tool.onMouseDrag = () => calls++
+    dispatch('mousedown', 0, 0)
+    for (let i = 1; i <= 100; i++) {
+      dispatch('mousemove', (i * 7) % 50, (i * 3) % 40)
+    }
+    equals(calls, 100)
+  })
+
+  test('Tool events follow when it changes during a drag', () => {
+    const { group, dispatch } = focusTransformedGroup()
+    const tool = new Tool()
+    onTestFinished(() => tool.remove())
+    let event
+    tool.onMouseDrag = e => {
+      event = e
+    }
+    dispatch('mousedown', 0, 0)
+    paper.project.focusedGroup = null
+    dispatch('mousemove', 10, 0)
+    equals(event.downPoint, group.localToGlobal([0, 0]))
+    equals(event.point, group.localToGlobal([10, 0]))
+    paper.project.focusedGroup = group
+    dispatch('mousemove', 10, 5)
+    equals(event.downPoint, new Point(0, 0))
+    equals(event.delta, new Point(0, 5))
+  })
+
+  test('Draw handlers of tools get a matrix from its coordinates', () => {
+    const { group } = focusTransformedGroup()
+    const { view } = paper
+    view.scale(2)
+    const tool = new Tool()
+    onTestFinished(() => tool.remove())
+    let matrix
+    tool.onDraw = event => {
+      matrix = event.matrix
+    }
+    view.update(true)
+    equals(
+      matrix.transform([5, 7]),
+      view.projectToView(group.localToGlobal([5, 7]))
+    )
+  })
+
+  test('Mouse events have its coordinates and stay in it', () => {
+    const { group, dispatch } = focusTransformedGroup()
+    const { view } = paper
+    const item = Path.rectangle({
+      from: [0, 0],
+      to: [20, 20],
+      fillColor: 'red'
+    })
+    const calls = []
+    const add =
+      name =>
+      ({ point, delta }) => {
+        calls.push([name, point, delta])
+      }
+    item.onMouseDrag = add('item')
+    group.onMouseDrag = add('group')
+    group.parent.onMouseDrag = add('layer')
+    view.onMouseDrag = add('view')
+    onTestFinished(() => {
+      view.onMouseDrag = null
+    })
+    dispatch('mousedown', 5, 5)
+    dispatch('mousemove', 9, 8)
+    dispatch('mouseup', 9, 8)
+    const values = [new Point(9, 8), new Point(4, 3)]
+    equals(calls, [
+      ['item', ...values],
+      ['group', ...values],
+      ['view', ...values]
+    ])
+  })
+
+  test('Hit-tests of the project take and give its coordinates', () => {
+    const { group } = focusTransformedGroup()
+    const { project } = paper
+    const path = new Path({ segments: [[10, 10], [50, 10]] })
+    const options = { segments: true, tolerance: 1 }
+    const hit = project.hitTest([10.2, 10], options)
+    equals(hit.item === path, true)
+    equals(hit.point, new Point(10, 10))
+    equals(
+      project.hitTestAll([10.2, 10], options).map(({ point }) => point),
+      [new Point(10, 10)]
+    )
+    // The tolerance stays in the coordinates of the project:
+    equals(project.hitTest([10.6, 10], options), null)
+    // Those of items still take these for the point too:
+    equals(group.hitTest([10.2, 10], options), null)
+    equals(
+      group.hitTest(group.localToGlobal([10.2, 10]), options).point,
+      group.localToGlobal([10, 10])
+    )
+  })
+
+  for (const name of ['item', 'view', 'tool']) {
+    test(`Handlers of the ${name} can remove the project in a drag`, () => {
+      const { project, view } = paper
+      const tool = new Tool({ fixedDistance: 1 })
+      onTestFinished(() => tool.remove())
+      const item = rectangle(0, 'red')
+      let calls = 0
+      tool.onMouseDrag = () => calls++
+      const objects = { item, view, tool }
+      objects[name].on('mousedrag', () => project.remove())
+      view.dispatchMouseEvent('mousedown', [0, 0])
+      view.dispatchMouseEvent('mousemove', [5, 0])
+      equals(calls, 5)
+    })
+  }
+
+  test('Groups that are scaled to nothing', () => {
+    const { group } = focusTransformedGroup()
+    const { project } = paper
+    group.matrix = new Matrix(0, 0, 0, 0, 10, 10)
+    equals(project.focusedGroup === group, true)
+    equals(project.hitTest([10, 10]), null)
+    project.focusedGroup = null
+    expect(() => {
+      project.focusedGroup = group
+    }).toThrow('Unable to focus a group with a matrix that is not invertible.')
   })
 
   test('New items go into it', () => {

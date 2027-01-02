@@ -51,7 +51,8 @@ export class ToolEvent extends PointerEvent {
 
   /**
    * The position of the mouse in project coordinates when the event was
-   * fired.
+   * fired, or in those of the {@link Project#focusedGroup}, if there is one.
+   * The same goes for the other points and distances of the event.
    *
    * @example
    * function onMouseDrag(event) {
@@ -120,10 +121,17 @@ export class ToolEvent extends PointerEvent {
     super(event)
     this.tool = tool
     this.type = type
-    this.point = (point ?? tool._point!).clone()
-    this.lastPoint = (point ? tool._point ?? point : tool._lastPoint!).clone()
-    this.downPoint = tool._downPoint?.clone() ?? null
-    this.velocity = tool._velocity.clone()
+    // The tool keeps its points in project coordinates, as the focused group
+    // can change between its events:
+    const { _downPoint: downPoint } = tool
+    this.point = tool._toFocus(point ?? tool._point!)
+    this.lastPoint = tool._toFocus(
+      point ? tool._point ?? point : tool._lastPoint!
+    )
+    this.downPoint = downPoint && tool._toFocus(downPoint)
+    this.velocity = tool
+      ._toFocus(tool._velocity)
+      .subtract(tool._toFocus(new Point()))
     this.elapsed = tool._elapsed
     this.#count = tool[this.#getCountName()]
   }
