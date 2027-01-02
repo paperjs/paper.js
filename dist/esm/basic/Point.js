@@ -110,7 +110,9 @@ export class Point extends Base {
      * @return the cloned point
      */
     clone() {
-        return new Point(this.x, this.y);
+        const point = new Point(this.x, this.y);
+        point.#angle = this.#angle;
+        return point;
     }
     /**
      * @return a string representation of the point

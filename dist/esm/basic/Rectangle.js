@@ -377,7 +377,7 @@ export class Rectangle extends Base {
         const y1 = max(this.y, other.y);
         const x2 = min(this.x + this.width, other.x + other.width);
         const y2 = min(this.y + this.height, other.y + other.height);
-        return new Rectangle(x1, y1, x2 - x1, y2 - y1);
+        return new Rectangle(x1, y1, max(0, x2 - x1), max(0, y2 - y1));
     }
     /**
      * Returns a new rectangle representing the union of this rectangle with the

@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Jan 2 01:54:48 2027 +0100
+ * Date: Sat Jan 2 01:30:49 2027 -0800
  *
  ***
  *
@@ -2310,7 +2310,7 @@ var paper = (function() {
 			const y1 = max$35(this.y, other.y);
 			const x2 = min$36(this.x + this.width, other.x + other.width);
 			const y2 = min$36(this.y + this.height, other.y + other.height);
-			return new Rectangle(x1, y1, x2 - x1, y2 - y1);
+			return new Rectangle(x1, y1, max$35(0, x2 - x1), max$35(0, y2 - y1));
 		}
 		/**
 		* Returns a new rectangle representing the union of this rectangle with the
@@ -2690,7 +2690,9 @@ var paper = (function() {
 		* @return the cloned point
 		*/
 		clone() {
-			return new Point(this.x, this.y);
+			const point = new Point(this.x, this.y);
+			point.#angle = this.#angle;
+			return point;
 		}
 		/**
 		* @return a string representation of the point
