@@ -220,12 +220,19 @@ export declare class Project extends PaperScopeItem {
      * This is meant for apps that draw the project in a view. Hosts that draw
      * their document themselves don't dim anything.
      *
-     * As in any group, the coordinates of new items are those of the group. If it
-     * has a matrix of its own, see {@link Item#applyMatrix}, use {@link
-     * Item#globalToLocal(point)} for points of the project, e.g. of events.
+     * The coordinates are those of the group, also if it has a matrix of its own,
+     * see {@link Item#applyMatrix}: new items have them, and so do the points of
+     * mouse and tool events, and those that {@link #hitTest(point[, options])}
+     * takes and returns. The view stays in the coordinates of the project, so to
+     * place items by it, use e.g. `group.globalToLocal(view.center)`. So do
+     * {@link #getItems(options)} and {@link Item#hitTest(point[, options])}.
+     *
+     * Mouse events don't bubble up to the items around the group.
      */
     get focusedGroup(): Group | null;
     set focusedGroup(group: Group | null);
+    _getFocusMatrix(): Matrix | null;
+    _toFocus(point: Point): Point;
     _getFocusPath(toDraw?: boolean): FocusPath | null;
     /**
      * The symbol, pattern and swatch definitions that the items in the project

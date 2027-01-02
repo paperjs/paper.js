@@ -10,7 +10,6 @@
  * All rights reserved.
  */
 import { DrawEvent, Matrix, PaperScopeItem, Point, ToolEvent, defineEvents, registerClasses } from "../internal.js";
-const { min } = Math;
 /**
  * The Tool object refers to a script that the user can interact with by
  * using the mouse and keyboard and can be accessed through the global
@@ -187,13 +186,18 @@ export class Tool extends PaperScopeItem {
         }
         return isRemoved;
     }
+    // Converts a point in project coordinates to those that new items have, see
+    // Project#_toFocus(). Handlers can remove the project:
+    _toFocus(point) {
+        return this._scope.project?._toFocus(point) ?? point.clone();
+    }
     // Lets the handlers draw over the project, in the coordinates of the view,
-    // with the matrix from the project's coordinates to these:
+    // with the matrix from the coordinates of mouse events to these:
     _draw(ctx, matrix, pixelRatio, view) {
         this.emit('draw', new DrawEvent({
             item: null,
             context: ctx,
-            matrix: matrix.clone(),
+            matrix: matrix.appended(this._scope.project?._getFocusMatrix()),
             pixelRatio,
             view
         }));
@@ -239,14 +243,15 @@ export class Tool extends PaperScopeItem {
                 const maxDistance = this.#maxDistance;
                 if (toolPoint && (minDistance != null || maxDistance != null)) {
                     const vector = current.subtract(toolPoint);
-                    const distance = vector.length;
+                    // Measure in the coordinates that the events have:
+                    const distance = this._toFocus(current).getDistance(this._toFocus(toolPoint));
                     if (distance < (minDistance || 0)) {
                         return false;
                     }
                     // Produce a new point on the way to point if point is
                     // further away than maxDistance
-                    if (maxDistance) {
-                        current = toolPoint.add(vector.normalize(min(distance, maxDistance)));
+                    if (maxDistance && distance > maxDistance) {
+                        current = toolPoint.add(vector.multiply(maxDistance / distance));
                     }
                 }
                 this._moveCount++;

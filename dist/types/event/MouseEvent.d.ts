@@ -21,7 +21,7 @@ export declare class MouseEvent<T extends Item | View = Item> extends PointerEve
     type: MouseEventType;
     /**
      * The position of the mouse in project coordinates when the event was
-     * fired.
+     * fired, or in those of the {@link Project#focusedGroup}, if there is one.
      */
     point: Point;
     /**

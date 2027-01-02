@@ -296,9 +296,14 @@ export class Project extends PaperScopeItem {
      * This is meant for apps that draw the project in a view. Hosts that draw
      * their document themselves don't dim anything.
      *
-     * As in any group, the coordinates of new items are those of the group. If it
-     * has a matrix of its own, see {@link Item#applyMatrix}, use {@link
-     * Item#globalToLocal(point)} for points of the project, e.g. of events.
+     * The coordinates are those of the group, also if it has a matrix of its own,
+     * see {@link Item#applyMatrix}: new items have them, and so do the points of
+     * mouse and tool events, and those that {@link #hitTest(point[, options])}
+     * takes and returns. The view stays in the coordinates of the project, so to
+     * place items by it, use e.g. `group.globalToLocal(view.center)`. So do
+     * {@link #getItems(options)} and {@link Item#hitTest(point[, options])}.
+     *
+     * Mouse events don't bubble up to the items around the group.
      */
     get focusedGroup() {
         return this._focusedGroup;
@@ -307,10 +312,25 @@ export class Project extends PaperScopeItem {
         if (group && !(group.isInserted() && group._project === this)) {
             throw new Error('Unable to focus a group outside of the project.');
         }
+        if (group?._getGlobalMatrix().isInvertible() === false) {
+            throw new Error('Unable to focus a group with a matrix that is not invertible.');
+        }
         if (group !== this._focusedGroup) {
             this._focusedGroup = group;
             this._view?._invalidate();
         }
+    }
+    // Returns the matrix from the coordinates of the focused group to those of
+    // the project, if they differ and can be converted:
+    _getFocusMatrix() {
+        const matrix = this._focusedGroup?._getGlobalMatrix();
+        return matrix?.isInvertible() && !matrix.isIdentity() ? matrix : null;
+    }
+    // Converts a point in project coordinates to those of the focused group,
+    // which scripts receive from mouse events and hit-tests. Always returns a new
+    // point:
+    _toFocus(point) {
+        return this._getFocusMatrix()?._inverseTransform(point) ?? point.clone();
     }
     // Returns the child of each owner of the focused group that leads to it, with
     // null for the group itself. To draw it, the path ends at the outermost owner
@@ -510,8 +530,17 @@ export class Project extends PaperScopeItem {
         return hitTestAll(this, point, options);
     }
     _hitTest(point, options, viewMatrix) {
+        const matrix = this._getFocusMatrix();
         options._focusPath = this._getFocusPath();
-        return hitTestChildren(this, point, options, viewMatrix);
+        const result = hitTestChildren(this, matrix ? matrix._transformPoint(point) : point, options, viewMatrix);
+        if (matrix) {
+            for (const hit of options.all ?? [result]) {
+                if (hit?.point) {
+                    hit.point = matrix._inverseTransform(hit.point);
+                }
+            }
+        }
+        return result;
     }
     /**
      * Fetches items contained within the project whose properties match the

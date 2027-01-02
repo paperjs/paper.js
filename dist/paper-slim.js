@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Sat Jan 2 01:31:14 2027 +0100
+ * Date: Sat Jan 2 01:54:48 2027 +0100
  */
 var paper = (function() {
 
@@ -995,7 +995,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Size.ts
-	const { abs: abs$32, ceil: ceil$10, floor: floor$9, min: min$39, max: max$37, random: random$2, round: round$6 } = Math;
+	const { abs: abs$32, ceil: ceil$10, floor: floor$9, min: min$38, max: max$37, random: random$2, round: round$6 } = Math;
 	/**
 	* The Size object is used to describe the size or dimensions of something,
 	* through its {@link #width} and {@link #height} properties.
@@ -1169,7 +1169,7 @@ var paper = (function() {
 		static min(size1, size2) {
 			const first = Size.from(size1);
 			const second = Size.from(size2);
-			return new Size(min$39(first.width, second.width), min$39(first.height, second.height));
+			return new Size(min$38(first.width, second.width), min$38(first.height, second.height));
 		}
 		/**
 		* Returns a new size object with the largest {@link #width} and
@@ -1442,7 +1442,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Matrix.ts
-	const { abs: abs$31, acos: acos$3, atan2: atan2$6, min: min$38, max: max$36, PI: PI$14, sqrt: sqrt$13, tan } = Math;
+	const { abs: abs$31, acos: acos$3, atan2: atan2$6, min: min$37, max: max$36, PI: PI$14, sqrt: sqrt$13, tan } = Math;
 	/**
 	* An affine transformation matrix performs a linear mapping from 2D
 	* coordinates to other 2D coordinates that preserves the "straightness" and
@@ -1785,18 +1785,18 @@ var paper = (function() {
 				const x2 = (x + width) * a + tx;
 				const y1 = y * d + ty;
 				const y2 = (y + height) * d + ty;
-				minX = min$38(x1, x2);
+				minX = min$37(x1, x2);
 				maxX = max$36(x1, x2);
-				minY = min$38(y1, y2);
+				minY = min$37(y1, y2);
 				maxY = max$36(y1, y2);
 			} else {
 				const coords = this._transformCorners(bounds);
 				minX = maxX = coords[0];
 				minY = maxY = coords[1];
 				for (let i = 2; i < 8; i += 2) {
-					minX = min$38(minX, coords[i]);
+					minX = min$37(minX, coords[i]);
 					maxX = max$36(maxX, coords[i]);
-					minY = min$38(minY, coords[i + 1]);
+					minY = min$37(minY, coords[i + 1]);
 					maxY = max$36(maxY, coords[i + 1]);
 				}
 			}
@@ -1986,7 +1986,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Rectangle.ts
-	const { min: min$37, max: max$35 } = Math;
+	const { min: min$36, max: max$35 } = Math;
 	const corners = {
 		topLeft: [0, 0],
 		topRight: [1, 0],
@@ -2297,8 +2297,8 @@ var paper = (function() {
 			const other = Rectangle.from(rect, y, width, height);
 			const x1 = max$35(this.x, other.x);
 			const y1 = max$35(this.y, other.y);
-			const x2 = min$37(this.x + this.width, other.x + other.width);
-			const y2 = min$37(this.y + this.height, other.y + other.height);
+			const x2 = min$36(this.x + this.width, other.x + other.width);
+			const y2 = min$36(this.y + this.height, other.y + other.height);
 			return new Rectangle(x1, y1, x2 - x1, y2 - y1);
 		}
 		/**
@@ -2311,8 +2311,8 @@ var paper = (function() {
 		*/
 		unite(rect, y, width, height) {
 			const other = Rectangle.from(rect, y, width, height);
-			const x1 = min$37(this.x, other.x);
-			const y1 = min$37(this.y, other.y);
+			const x1 = min$36(this.x, other.x);
+			const y1 = min$36(this.y, other.y);
 			const x2 = max$35(this.x + this.width, other.x + other.width);
 			const y2 = max$35(this.y + this.height, other.y + other.height);
 			return new Rectangle(x1, y1, x2 - x1, y2 - y1);
@@ -2328,8 +2328,8 @@ var paper = (function() {
 		*/
 		include(point, y) {
 			const other = Point.from(point, y);
-			const x1 = min$37(this.x, other.x);
-			const y1 = min$37(this.y, other.y);
+			const x1 = min$36(this.x, other.x);
+			const y1 = min$36(this.y, other.y);
 			const x2 = max$35(this.x + this.width, other.x);
 			const y2 = max$35(this.y + this.height, other.y);
 			return new Rectangle(x1, y1, x2 - x1, y2 - y1);
@@ -2602,7 +2602,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/basic/Point.ts
-	const { abs: abs$30, acos: acos$2, atan2: atan2$5, ceil: ceil$9, cos: cos$8, floor: floor$8, min: min$36, max: max$34, PI: PI$13, random: random$1, round: round$5, sin: sin$6, sqrt: sqrt$12 } = Math;
+	const { abs: abs$30, acos: acos$2, atan2: atan2$5, ceil: ceil$9, cos: cos$8, floor: floor$8, min: min$35, max: max$34, PI: PI$13, random: random$1, round: round$5, sin: sin$6, sqrt: sqrt$12 } = Math;
 	/**
 	* The Point object represents a point in the two dimensional space
 	* of the Paper.js project. It is also used to represent two dimensional
@@ -3088,7 +3088,7 @@ var paper = (function() {
 		static min(point1, point2) {
 			const first = Point.from(point1);
 			const second = Point.from(point2);
-			return new Point(min$36(first.x, second.x), min$36(first.y, second.y));
+			return new Point(min$35(first.x, second.x), min$35(first.y, second.y));
 		}
 		/**
 		* Returns a new point object with the largest {@link #x} and
@@ -3461,7 +3461,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/curve.ts
-	const { abs: abs$28, min: min$35, max: max$33, sqrt: sqrt$10 } = Math;
+	const { abs: abs$28, min: min$34, max: max$33, sqrt: sqrt$10 } = Math;
 	const nearestSampleCount = 100;
 	const nearestDistances = /* @__PURE__ */ new Float64Array(101);
 	function isStraightCurve(v) {
@@ -3689,7 +3689,7 @@ var paper = (function() {
 		}
 		if (isClose(x0, y0)) return 0;
 		if (isClose(x3, y3)) return 1;
-		if (px < min$35(x0, v[2], v[4], x3) - epsilon || px > max$33(x0, v[2], v[4], x3) + epsilon || py < min$35(y0, v[3], v[5], y3) - epsilon || py > max$33(y0, v[3], v[5], y3) + epsilon) return null;
+		if (px < min$34(x0, v[2], v[4], x3) - epsilon || px > max$33(x0, v[2], v[4], x3) + epsilon || py < min$34(y0, v[3], v[5], y3) - epsilon || py > max$33(y0, v[3], v[5], y3) + epsilon) return null;
 		const c = getCoefficients(v);
 		const ax = c[0];
 		const bx = c[1];
@@ -3899,17 +3899,17 @@ var paper = (function() {
 	}
 	function getCurveControlBounds(v, padding = 0) {
 		return [
-			min$35(v[0], v[2], v[4], v[6]) - padding,
-			min$35(v[1], v[3], v[5], v[7]) - padding,
+			min$34(v[0], v[2], v[4], v[6]) - padding,
+			min$34(v[1], v[3], v[5], v[7]) - padding,
 			max$33(v[0], v[2], v[4], v[6]) + padding,
 			max$33(v[1], v[3], v[5], v[7]) + padding
 		];
 	}
 	function getCurveControlBoundsDistanceSquared(v, px, py) {
-		const minX = min$35(v[0], v[2], v[4], v[6]);
+		const minX = min$34(v[0], v[2], v[4], v[6]);
 		const maxX = max$33(v[0], v[2], v[4], v[6]);
 		const dx = px < minX ? minX - px : px > maxX ? px - maxX : 0;
-		const minY = min$35(v[1], v[3], v[5], v[7]);
+		const minY = min$34(v[1], v[3], v[5], v[7]);
 		const maxY = max$33(v[1], v[3], v[5], v[7]);
 		const dy = py < minY ? minY - py : py > maxY ? py - maxY : 0;
 		return dx * dx + dy * dy;
@@ -3947,8 +3947,8 @@ var paper = (function() {
 		let winding = 0;
 		const { x, y } = point;
 		const hasTolerance = tolerance != null;
-		if (y >= min$35(v[1], v[3], v[5], v[7]) && y <= max$33(v[1], v[3], v[5], v[7]) && x <= max$33(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
-			if (x < min$35(v[0], v[2], v[4], v[6]) - (tolerance || 0)) return (v[7] > y ? 1 : 0) - (v[1] > y ? 1 : 0);
+		if (y >= min$34(v[1], v[3], v[5], v[7]) && y <= max$33(v[1], v[3], v[5], v[7]) && x <= max$33(v[0], v[2], v[4], v[6]) + (tolerance || 0)) {
+			if (x < min$34(v[0], v[2], v[4], v[6]) - (tolerance || 0)) return (v[7] > y ? 1 : 0) - (v[1] > y ? 1 : 0);
 			const roots = [];
 			for (const monoCurve of getMonoCurves(v)) {
 				const x0 = monoCurve[0];
@@ -3957,8 +3957,8 @@ var paper = (function() {
 				const y3 = monoCurve[7];
 				const direction = y0 < y3 ? 1 : y0 > y3 ? -1 : 0;
 				if (!direction) {
-					if (hasTolerance && y === y0 && x >= min$35(x0, x3) - tolerance && x <= max$33(x0, x3) + tolerance) return null;
-				} else if (y >= min$35(y0, y3) && y <= max$33(y0, y3)) {
+					if (hasTolerance && y === y0 && x >= min$34(x0, x3) - tolerance && x <= max$33(x0, x3) + tolerance) return null;
+				} else if (y >= min$34(y0, y3) && y <= max$33(y0, y3)) {
 					const px = y === y0 ? x0 : y === y3 ? x3 : solveCurve(monoCurve, 1, y, roots, 0, 1) > 0 ? getCurvePoint(monoCurve, roots[0]).x : abs$28(y - y0) < abs$28(y - y3) ? x0 : x3;
 					if (hasTolerance && abs$28(px - x) <= tolerance) return null;
 					else if (px > x && y < max$33(y0, y3)) winding += direction;
@@ -4034,7 +4034,7 @@ var paper = (function() {
 		const l2 = x2 * x2 + y2 * y2;
 		const largest = max$33(l0, l1, l2);
 		if (p0 >= 0 && p2 >= 0 && p1 > 0 && p1 * p1 > speedRatioSquared * (sx * sx + sy * sy) * largest) {
-			const smallest = min$35(p0, p1, p2);
+			const smallest = min$34(p0, p1, p2);
 			const d01 = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0);
 			const d12 = (x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1);
 			return max$33(d01, d12) * (sx * sx + sy * sy) < speedRatioSquared * smallest * smallest ? gauss(ds, a, b) : integrate(ds, a, b, GEOMETRIC_EPSILON);
@@ -4146,7 +4146,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/util/collisions.ts
-	const { min: min$34 } = Math;
+	const { min: min$33 } = Math;
 	const maxDirectCount = 16;
 	/**
 	* Finds collisions between axis aligned bounding boxes of items.
@@ -4222,7 +4222,7 @@ var paper = (function() {
 	*     boundsA an array of the indexes of colliding bounds in boundsB
 	*/
 	function findBoundsCollisions(boundsA, boundsB, tolerance = 0, axis = "x") {
-		if (min$34(boundsA.length, boundsB.length) <= maxDirectCount) return boundsA.map((bounds) => findCollisions(bounds, boundsB, tolerance));
+		if (min$33(boundsA.length, boundsB.length) <= maxDirectCount) return boundsA.map((bounds) => findCollisions(bounds, boundsB, tolerance));
 		const isSame = boundsA === boundsB;
 		const allBounds = isSame ? boundsA : boundsA.concat(boundsB);
 		const lengthA = boundsA.length;
@@ -4561,7 +4561,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/arcs.ts
-	const { abs: abs$27, ceil: ceil$8, cos: cos$7, min: min$33, PI: PI$12, sin: sin$5, sqrt: sqrt$9 } = Math;
+	const { abs: abs$27, ceil: ceil$8, cos: cos$7, min: min$32, PI: PI$12, sin: sin$5, sqrt: sqrt$9 } = Math;
 	function createArcThrough(from, through, to) {
 		const center = new Line({
 			point: from.add(through).divide(2),
@@ -4675,8 +4675,8 @@ var paper = (function() {
 			[0, 0]
 		]);
 		else {
-			const rx = min$33(radius.width, width / 2);
-			const ry = min$33(radius.height, height / 2);
+			const rx = min$32(radius.width, width / 2);
+			const ry = min$32(radius.height, height / 2);
 			const hx = rx * KAPPA;
 			const hy = ry * KAPPA;
 			return [
@@ -4765,7 +4765,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/color.ts
-	const { floor: floor$7, min: min$32, max: max$32, PI: PI$11 } = Math;
+	const { floor: floor$7, min: min$31, max: max$32, PI: PI$11 } = Math;
 	const colorTypes = {
 		gray: ["gray"],
 		rgb: [
@@ -4813,7 +4813,7 @@ var paper = (function() {
 			const parts = match[2].trim().split(/[,\s/]+/);
 			const isHsl = type === "hsl";
 			components = [];
-			for (let i = 0, l = min$32(parts.length, 4); i < l; i++) {
+			for (let i = 0, l = min$31(parts.length, 4); i < l; i++) {
 				const part = parts[i];
 				let value = parseFloat(part);
 				const isPercent = part.endsWith("%");
@@ -4869,7 +4869,7 @@ var paper = (function() {
 	const converters = {
 		"rgb-hsb"(r, g, b) {
 			const v = max$32(r, g, b);
-			const delta = v - min$32(r, g, b);
+			const delta = v - min$31(r, g, b);
 			return [
 				getHue(r, g, b, v, delta),
 				v === 0 ? 0 : delta / v,
@@ -4895,7 +4895,7 @@ var paper = (function() {
 		},
 		"rgb-hsl"(r, g, b) {
 			const largest = max$32(r, g, b);
-			const smallest = min$32(r, g, b);
+			const smallest = min$31(r, g, b);
 			const delta = largest - smallest;
 			const h = getHue(r, g, b, largest, delta);
 			const l = (largest + smallest) / 2;
@@ -4974,7 +4974,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/smooth.ts
-	const { min: min$31, sqrt: sqrt$8 } = Math;
+	const { min: min$30, sqrt: sqrt$8 } = Math;
 	/**
 	* Returns the segments with the handles of those from `from` to `to`
 	* smoothed, as `Path#smooth()` does, and the range of them, see getRange().
@@ -4998,12 +4998,12 @@ var paper = (function() {
 			const isAsymmetric = type === "asymmetric";
 			const amount = to - from + 1;
 			let n = amount - 1;
-			const padding = loop ? min$31(amount, 4) : 1;
+			const padding = loop ? min$30(amount, 4) : 1;
 			let paddingLeft = padding;
 			let paddingRight = padding;
 			if (!closed) {
-				paddingLeft = min$31(1, from);
-				paddingRight = min$31(1, length - to - 1);
+				paddingLeft = min$30(1, from);
+				paddingRight = min$30(1, length - to - 1);
 			}
 			n += paddingLeft + paddingRight;
 			if (n <= 1) return {
@@ -5116,7 +5116,7 @@ var paper = (function() {
 	function getRange(length, closed, from, to) {
 		const getIndex = (value, fallback) => {
 			const index = value ?? fallback;
-			return min$31(index >= 0 ? index : closed ? modulo(index, length) : index + length, length - 1);
+			return min$30(index >= 0 ? index : closed ? modulo(index, length) : index + length, length - 1);
 		};
 		const loop = closed && from === void 0 && to === void 0;
 		let start = getIndex(from, 0);
@@ -5348,7 +5348,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/intersections.ts
-	const { abs: abs$25, atan2: atan2$4, cos: cos$6, hypot: hypot$9, min: min$30, max: max$30, sin: sin$4, sqrt: sqrt$6 } = Math;
+	const { abs: abs$25, atan2: atan2$4, cos: cos$6, hypot: hypot$9, min: min$29, max: max$30, sin: sin$4, sqrt: sqrt$6 } = Math;
 	function getCurveIntersections(v1, v2, options) {
 		const { sharesStart, sharesEnd, tolerance } = options ?? {};
 		const pair = {
@@ -5404,7 +5404,7 @@ var paper = (function() {
 		const d1 = (v[2] - x) * nx + (v[3] - y) * ny;
 		const d2 = (v[4] - x) * nx + (v[5] - y) * ny;
 		const d3 = (v[6] - x) * nx + (v[7] - y) * ny;
-		return min$30(d0, d1, d2, d3) > tolerance || max$30(d0, d1, d2, d3) < -tolerance;
+		return min$29(d0, d1, d2, d3) > tolerance || max$30(d0, d1, d2, d3) < -tolerance;
 	}
 	function areNeighborsApart(v1, v2, index, tolerance) {
 		const x = v1[index];
@@ -5530,7 +5530,7 @@ var paper = (function() {
 		const d1 = getSignedDistance(q0x, q0y, q3x, q3y, v2[2], v2[3]);
 		const d2 = getSignedDistance(q0x, q0y, q3x, q3y, v2[4], v2[5]);
 		const factor = d1 * d2 > 0 ? 3 / 4 : 4 / 9;
-		const dMin = factor * min$30(0, d1, d2);
+		const dMin = factor * min$29(0, d1, d2);
 		const dMax = factor * max$30(0, d1, d2);
 		const dp0 = getSignedDistance(q0x, q0y, q3x, q3y, v1[0], v1[1]);
 		const dp1 = getSignedDistance(q0x, q0y, q3x, q3y, v1[2], v1[3]);
@@ -5679,7 +5679,7 @@ var paper = (function() {
 		for (let k = 0; k <= m + n; k++) {
 			let sum = 0;
 			let error = 0;
-			for (let i = max$30(0, k - n), l = min$30(m, k); i <= l; i++) {
+			for (let i = max$30(0, k - n), l = min$29(m, k); i <= l; i++) {
 				const factor = binomials[m][i] * binomials[n][k - i] / binomials[m + n][k];
 				const a1 = a.coefficients[i];
 				const b1 = b.coefficients[k - i];
@@ -5886,7 +5886,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/values/path.ts
-	const { hypot: hypot$8, min: min$29, max: max$29, round: round$4 } = Math;
+	const { hypot: hypot$8, min: min$28, max: max$29, round: round$4 } = Math;
 	function getPathSegments({ segments }) {
 		return segments.map((segment) => {
 			const [point, handleIn, handleOut] = segment;
@@ -6096,7 +6096,7 @@ var paper = (function() {
 		while (from > 0) from -= getDash(--j) + getDash(--j);
 		while (from < length) {
 			const to = from + getDash(j++);
-			if (min$29(to, length) - max$29(from, 0) > 1e-7) addDash(max$29(from, 0), min$29(to, length));
+			if (min$28(to, length) - max$29(from, 0) > 1e-7) addDash(max$29(from, 0), min$28(to, length));
 			from = to + getDash(j++);
 		}
 		const first = dashes[0];
@@ -6585,7 +6585,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/boolean/graph.ts
-	const { abs: abs$23, atan2: atan2$3, cos: cos$5, min: min$28, max: max$28, PI: PI$10, sign, sin: sin$3, sqrt: sqrt$5 } = Math;
+	const { abs: abs$23, atan2: atan2$3, cos: cos$5, min: min$27, max: max$28, PI: PI$10, sign, sin: sin$3, sqrt: sqrt$5 } = Math;
 	const maxPiece = 4;
 	/**
 	* Creates a planar graph of the operands' curves: All intersections become
@@ -6799,7 +6799,7 @@ var paper = (function() {
 			for (const [time1, time2] of intersections) {
 				const hit1 = getHit(graph, curve1, time1);
 				const hit2 = getHit(graph, curve2, time2);
-				const others = pairs[min$28(hit1.index, hit2.index) * count + max$28(hit1.index, hit2.index)] ??= [];
+				const others = pairs[min$27(hit1.index, hit2.index) * count + max$28(hit1.index, hit2.index)] ??= [];
 				const isSame = (hit, other) => hit.index === other.index && hit.point.isClose(other.point, 1e-7);
 				if (!others.some(([other1, other2]) => isSame(hit1, other1) && isSame(hit2, other2) || isSame(hit1, other2) && isSame(hit2, other1))) {
 					others.push([hit1, hit2]);
@@ -6962,7 +6962,7 @@ var paper = (function() {
 			return times[0] < times[2] ? 1 : -1;
 		}
 		function addEdge(edge) {
-			const first = min$28(edge.from, edge.to);
+			const first = min$27(edge.from, edge.to);
 			const last = max$28(edge.from, edge.to);
 			const list = edgesByVertex[first] ??= [];
 			for (const index of list) {
@@ -7021,7 +7021,7 @@ var paper = (function() {
 			return edge.isStraight ? new Point(v[0] + (v[6] - v[0]) * t, v[1] + (v[7] - v[1]) * t) : getCurvePoint(v, getCurveTimeAt(v, distance));
 		}
 		function getOrder(halfEdge1, halfEdge2) {
-			const point = getPointAt(halfEdge2, min$28(halfEdge1.edge.length, halfEdge2.edge.length) / 2);
+			const point = getPointAt(halfEdge2, min$27(halfEdge1.edge.length, halfEdge2.edge.length) / 2);
 			return -getSide(halfEdge1.values, point, epsilon);
 		}
 		function getDirections(v) {
@@ -7036,7 +7036,7 @@ var paper = (function() {
 			let to = 0;
 			for (let i = 1, l = angles.length; i < l; i++) {
 				const difference = (angles[i] - first + 3 * PI$10) % (2 * PI$10) - PI$10;
-				from = min$28(from, difference);
+				from = min$27(from, difference);
 				to = max$28(to, difference);
 			}
 			return to - from < PI$10 ? {
@@ -7051,7 +7051,7 @@ var paper = (function() {
 				const v = halfEdge.values;
 				halfEdge.directions = getDirections(v);
 				if (!halfEdge.directions) return false;
-				distance = min$28(distance, sqrt$5((v[6] - v[0]) * (v[6] - v[0]) + (v[7] - v[1]) * (v[7] - v[1])) / 2);
+				distance = min$27(distance, sqrt$5((v[6] - v[0]) * (v[6] - v[0]) + (v[7] - v[1]) * (v[7] - v[1])) / 2);
 			}
 			const sorted = outgoing.slice().sort((a, b) => halfEdges[a].directions.start - halfEdges[b].directions.start);
 			let gap = Infinity;
@@ -7059,10 +7059,10 @@ var paper = (function() {
 			for (let j = 0, k = sorted.length; j < k; j++) {
 				const directions1 = halfEdges[sorted[j]].directions;
 				const directions2 = halfEdges[sorted[(j + 1) % k]].directions;
-				gap = min$28(gap, directions2.start - directions1.start - directions1.width + (j + 1 < k ? 0 : 2 * PI$10));
+				gap = min$27(gap, directions2.start - directions1.start - directions1.width + (j + 1 < k ? 0 : 2 * PI$10));
 				width = max$28(width, directions1.width);
 			}
-			if (gap > 0 && distance * cos$5(width / 2) * sin$3(min$28(gap, PI$10 / 2)) > 2 * epsilon) {
+			if (gap > 0 && distance * cos$5(width / 2) * sin$3(min$27(gap, PI$10 / 2)) > 2 * epsilon) {
 				for (let j = 0, k = sorted.length; j < k; j++) outgoing[j] = sorted[j];
 				return true;
 			}
@@ -7093,7 +7093,7 @@ var paper = (function() {
 				for (const index of outgoing) {
 					const { edge } = halfEdges[index];
 					edge.length ||= getCurveLength(edge.values);
-					distance = min$28(distance, edge.length / 2);
+					distance = min$27(distance, edge.length / 2);
 				}
 				for (const index of outgoing) {
 					const halfEdge = halfEdges[index];
@@ -7312,8 +7312,8 @@ var paper = (function() {
 		return x >= bounds[0] && x <= bounds[2] && y >= bounds[1] && y <= bounds[3];
 	}
 	function uniteBounds(bounds, other) {
-		bounds[0] = min$28(bounds[0], other[0]);
-		bounds[1] = min$28(bounds[1], other[1]);
+		bounds[0] = min$27(bounds[0], other[0]);
+		bounds[1] = min$27(bounds[1], other[1]);
 		bounds[2] = max$28(bounds[2], other[2]);
 		bounds[3] = max$28(bounds[3], other[3]);
 	}
@@ -7459,7 +7459,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/curves.ts
-	const { abs: abs$22, atan2: atan2$2, cos: cos$4, min: min$27, max: max$27, PI: PI$9, sin: sin$2, sqrt: sqrt$4 } = Math;
+	const { abs: abs$22, atan2: atan2$2, cos: cos$4, min: min$26, max: max$27, PI: PI$9, sin: sin$2, sqrt: sqrt$4 } = Math;
 	const maxSideDepth = 12;
 	const maxEvoluteDepth = 8;
 	const maxOffsetDepth = 16;
@@ -8095,7 +8095,7 @@ var paper = (function() {
 			let distance = Infinity;
 			for (const other of curves) {
 				winding += getCurveRayWinding(other, inside);
-				distance = min$27(distance, inside.getDistance(getCurvePoint(other, getNearestCurveTime(other, inside))));
+				distance = min$26(distance, inside.getDistance(getCurvePoint(other, getNearestCurveTime(other, inside))));
 			}
 			return winding && distance > half * thickRatio;
 		});
@@ -8103,7 +8103,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/pen.ts
-	const { abs: abs$21, acos: acos$1, atan, atan2: atan2$1, ceil: ceil$7, cos: cos$3, hypot: hypot$7, min: min$26, PI: PI$8, sin: sin$1 } = Math;
+	const { abs: abs$21, acos: acos$1, atan, atan2: atan2$1, ceil: ceil$7, cos: cos$3, hypot: hypot$7, min: min$25, PI: PI$8, sin: sin$1 } = Math;
 	const full = 2 * PI$8;
 	const rootIterations = 32;
 	function getStripWidth({ from, to }) {
@@ -8111,7 +8111,7 @@ var paper = (function() {
 	}
 	function getAngle(phi1, phi2) {
 		const angle = modulo(phi1 - phi2, full);
-		return min$26(angle, full - angle);
+		return min$25(angle, full - angle);
 	}
 	const penAngleCount = 8;
 	const penAngles = [];
@@ -8400,7 +8400,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/profile.ts
-	const { abs: abs$20, acos, atan2, ceil: ceil$6, min: min$25, max: max$26, PI: PI$7 } = Math;
+	const { abs: abs$20, acos, atan2, ceil: ceil$6, min: min$24, max: max$26, PI: PI$7 } = Math;
 	const maxStripMove = .35;
 	const minSamples = 16;
 	const maxSampleTurn = PI$7 / 18;
@@ -8448,7 +8448,7 @@ var paper = (function() {
 			const end = start + part.length;
 			for (const span of this.#spans) {
 				const from = max$26(span.start, start);
-				const to = min$25(span.end, end);
+				const to = min$24(span.end, end);
 				const ta = this.#getTime(part, from);
 				const tb = this.#getTime(part, to);
 				if (to > from && tb > ta) this.#addPiece(part, span, ta, tb);
@@ -8652,7 +8652,7 @@ var paper = (function() {
 				const normal = projectOnPen(pen, plane.normal);
 				const distance = plane.point.subtract(point).dot(plane.normal) / normal.length;
 				if (distance > -1) {
-					const angle = acos(min$25(distance, 1));
+					const angle = acos(min$24(distance, 1));
 					arcs.push({
 						phi: atan2(normal.y, normal.x) - angle,
 						sweep: 2 * angle,
@@ -8890,7 +8890,7 @@ var paper = (function() {
 	function isClose(strips, before) {
 		return strips.every((strip, i) => {
 			const other = before[i];
-			const limit = min$25(maxStripMove, max$26(getStripWidth(strip), getStripWidth(other)) / 2);
+			const limit = min$24(maxStripMove, max$26(getStripWidth(strip), getStripWidth(other)) / 2);
 			return getAngle(strip.from.phi, other.from.phi) < limit && getAngle(strip.to.phi, other.to.phi) < limit;
 		});
 	}
@@ -8910,7 +8910,7 @@ var paper = (function() {
 			const shift = modulo(arc.phi - phi, full);
 			for (const start of [shift - full, shift]) {
 				const begin = max$26(start, 0);
-				const end = min$25(start + arc.sweep, sweep);
+				const end = min$24(start + arc.sweep, sweep);
 				if (end > begin) pieces.push({
 					phi: phi + begin,
 					sweep: end - begin,
@@ -9078,11 +9078,11 @@ var paper = (function() {
 
 //#endregion
 //#region src/offset/outline.ts
-	const { min: min$24, max: max$24 } = Math;
+	const { min: min$23, max: max$24 } = Math;
 	const errorThreshold = .1;
 	const errorRatio = .01;
 	function outlineStroke(paths, radius, join, cap, miterLimit) {
-		const tolerance = min$24(errorThreshold, radius * errorRatio);
+		const tolerance = min$23(errorThreshold, radius * errorRatio);
 		const stroke = {
 			radius,
 			tolerance,
@@ -9133,7 +9133,7 @@ var paper = (function() {
 					result[next][2]
 				];
 				result.splice(max$24(i, next), 1);
-				result.splice(min$24(i, next), 1);
+				result.splice(min$23(i, next), 1);
 				i = 0;
 			} else i++;
 		}
@@ -9355,7 +9355,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/canvas/PixelCover.ts
-	const { ceil: ceil$5, floor: floor$4, max: max$23, min: min$23 } = Math;
+	const { ceil: ceil$5, floor: floor$4, max: max$23, min: min$22 } = Math;
 	/**
 	* Knows which pixels of a view are covered, to leave out what lies under them.
 	*/
@@ -9370,8 +9370,8 @@ var paper = (function() {
 		}
 		add(left, top, right, bottom) {
 			const from = max$23(ceil$5(left), 0);
-			const to = min$23(floor$4(right), this.#width);
-			const end = min$23(floor$4(bottom), this.#height);
+			const to = min$22(floor$4(right), this.#width);
+			const end = min$22(floor$4(bottom), this.#height);
 			for (let y = max$23(ceil$5(top), 0); y < end; y++) {
 				const row = y * this.#width;
 				for (let i = row + from; i < row + to; i++) this.#pixels[i] = 1;
@@ -9379,8 +9379,8 @@ var paper = (function() {
 		}
 		includes(left, top, right, bottom) {
 			const from = max$23(floor$4(left), 0);
-			const to = min$23(ceil$5(right), this.#width);
-			const end = min$23(ceil$5(bottom), this.#height);
+			const to = min$22(ceil$5(right), this.#width);
+			const end = min$22(ceil$5(bottom), this.#height);
 			for (let y = max$23(floor$4(top), 0); y < end; y++) {
 				const row = y * this.#width;
 				for (let i = row + from; i < row + to; i++) if (!this.#pixels[i]) return false;
@@ -9426,7 +9426,7 @@ var paper = (function() {
 		"copy",
 		"xor"
 	];
-	const { abs: abs$17, min: min$22, max: max$22 } = Math;
+	const { abs: abs$17, min: min$21, max: max$22 } = Math;
 	let sr;
 	let sg;
 	let sb;
@@ -9440,9 +9440,9 @@ var paper = (function() {
 	let db;
 	const modes = {
 		"add"() {
-			dr = min$22(br + sr, 255);
-			dg = min$22(bg + sg, 255);
-			db = min$22(bb + sb, 255);
+			dr = min$21(br + sr, 255);
+			dg = min$21(bg + sg, 255);
+			db = min$21(bb + sb, 255);
 		},
 		"subtract"() {
 			dr = max$22(br - sr, 0);
@@ -9455,9 +9455,9 @@ var paper = (function() {
 			db = (bb + sb) / 2;
 		},
 		"pin-light"() {
-			dr = sr < 128 ? min$22(br, 2 * sr) : max$22(br, 2 * sr - 255);
-			dg = sg < 128 ? min$22(bg, 2 * sg) : max$22(bg, 2 * sg - 255);
-			db = sb < 128 ? min$22(bb, 2 * sb) : max$22(bb, 2 * sb - 255);
+			dr = sr < 128 ? min$21(br, 2 * sr) : max$22(br, 2 * sr - 255);
+			dg = sg < 128 ? min$21(bg, 2 * sg) : max$22(bg, 2 * sg - 255);
+			db = sb < 128 ? min$21(bb, 2 * sb) : max$22(bb, 2 * sb - 255);
 		},
 		"negation"() {
 			dr = 255 - abs$17(255 - sr - br);
@@ -9574,7 +9574,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/canvas/CanvasRenderer.ts
-	const { abs: abs$16, ceil: ceil$4, floor: floor$3, max: max$21, min: min$21, round: round$3, sqrt: sqrt$3 } = Math;
+	const { abs: abs$16, ceil: ceil$4, floor: floor$3, max: max$21, min: min$20, round: round$3, sqrt: sqrt$3 } = Math;
 	const maxTrackedChanges = 250;
 	const minCoveredArea = .75;
 	const maxUpdateAreas = 32;
@@ -9735,8 +9735,8 @@ var paper = (function() {
 						const { left, top, right, bottom } = matrix._transformBounds(area);
 						const x1 = max$21((floor$3(left * ratio) - 1) / ratio, 0);
 						const y1 = max$21((floor$3(top * ratio) - 1) / ratio, 0);
-						const x2 = min$21((ceil$4(right * ratio) + 1) / ratio, width);
-						const y2 = min$21((ceil$4(bottom * ratio) + 1) / ratio, height);
+						const x2 = min$20((ceil$4(right * ratio) + 1) / ratio, width);
+						const y2 = min$20((ceil$4(bottom * ratio) + 1) / ratio, height);
 						if (x2 > x1 && y2 > y1) addClip(clips, new Rectangle(x1, y1, x2 - x1, y2 - y1));
 					}
 					clips.push(...uncovered);
@@ -9889,7 +9889,7 @@ var paper = (function() {
 			const { width, height } = view._viewSize;
 			const content = this.#getContent(project);
 			if (content) {
-				const scale = min$21(width / content.width, height / content.height, view._matrix.a);
+				const scale = min$20(width / content.width, height / content.height, view._matrix.a);
 				const { x, y } = content.center;
 				const matrix = view._matrix.clone().set(scale, 0, 0, scale, width / 2 - scale * x, height / 2 - scale * y);
 				return this.#startPicture(project, matrix);
@@ -10008,7 +10008,7 @@ var paper = (function() {
 		const { x, y, width, height } = clip;
 		const size = floor$3(maxPageSize - 6 * pixelRatio) / pixelRatio;
 		const pieces = [];
-		for (let top = 0; top < height; top += size) for (let left = 0; left < width; left += size) pieces.push(new Rectangle(x + left, y + top, min$21(size, width - left), min$21(size, height - top)));
+		for (let top = 0; top < height; top += size) for (let left = 0; left < width; left += size) pieces.push(new Rectangle(x + left, y + top, min$20(size, width - left), min$20(size, height - top)));
 		return pieces;
 	}
 	function addClip(clips, clip) {
@@ -10222,7 +10222,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/style/Color.ts
-	const { abs: abs$15, max: max$20, min: min$20, random, round: round$2 } = Math;
+	const { abs: abs$15, max: max$20, min: min$19, random, round: round$2 } = Math;
 	const highlightInset = .1;
 	const componentParsers = {};
 	function getCanvasTransform(matrix, strokeMatrix) {
@@ -10260,7 +10260,7 @@ var paper = (function() {
 				const minor = abs$15(pLength - qLength) / 2;
 				let axis = u.normalize();
 				aspect = 1;
-				if (min$20(pLength, qLength) > 1e-12 * major) {
+				if (min$19(pLength, qLength) > 1e-12 * major) {
 					axis = new Point({
 						angle: (p.angle + q.angle) / 2,
 						length: 1
@@ -11729,7 +11729,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/style/FreeformImage.ts
-	const { abs: abs$13, ceil: ceil$2, hypot: hypot$5, max: max$18, min: min$19, sqrt: sqrt$2 } = Math;
+	const { abs: abs$13, ceil: ceil$2, hypot: hypot$5, max: max$18, min: min$18, sqrt: sqrt$2 } = Math;
 	const pixels = 128;
 	const largePixels = 256;
 	const largeArea = 512;
@@ -11858,7 +11858,7 @@ var paper = (function() {
 				const py = y + .5 - sources[i + 1];
 				const dx = sources[i + 2];
 				const dy = sources[i + 3];
-				const t = max$18(0, min$19(1, (px * dx + py * dy) * sources[i + 4]));
+				const t = max$18(0, min$18(1, (px * dx + py * dy) * sources[i + 4]));
 				const ex = px - t * dx;
 				const ey = py - t * dy;
 				const squared = ex * ex + ey * ey;
@@ -12762,7 +12762,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Item.ts
-	const { min: min$18, max: max$17 } = Math;
+	const { min: min$17, max: max$17 } = Math;
 	const previewBoundsOptions = {
 		stroke: true,
 		shadow: true
@@ -14755,7 +14755,7 @@ var paper = (function() {
 			}
 			const list1 = getList(this);
 			const list2 = getList(item);
-			for (let i = 0, l = min$18(list1.length, list2.length); i < l; i++) if (list1[i] !== list2[i]) return list1[i]._index < list2[i]._index ? 1 : -1;
+			for (let i = 0, l = min$17(list1.length, list2.length); i < l; i++) if (list1[i] !== list2[i]) return list1[i]._index < list2[i]._index ? 1 : -1;
 			return 0;
 		}
 		/**
@@ -15044,7 +15044,7 @@ var paper = (function() {
 			if (fit === "fill") size = new Size(isScaling(hor) ? rect.width : bounds.width, isScaling(ver) ? rect.height : bounds.height);
 			else {
 				const ratios = [hor, ver].filter(isScaling);
-				const scale = ratios.length ? (fit === "cover" ? max$17 : min$18)(...ratios) : 1;
+				const scale = ratios.length ? (fit === "cover" ? max$17 : min$17)(...ratios) : 1;
 				size = bounds.size.multiply(scale);
 			}
 			const fitted = new Rectangle(new Point(), size);
@@ -16045,7 +16045,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/Shape.ts
-	const { hypot: hypot$4, min: min$17, max: max$16, PI: PI$5 } = Math;
+	const { hypot: hypot$4, min: min$16, max: max$16, PI: PI$5 } = Math;
 	const cornerSigns = [
 		[1, 1],
 		[-1, 1],
@@ -16340,7 +16340,7 @@ var paper = (function() {
 				const centerX = cornerX - dx * rx;
 				const cornerY = dy * hy;
 				const centerY = cornerY - dy * ry;
-				if (x >= min$17(cornerX, centerX) && x <= max$16(cornerX, centerX) && y >= min$17(cornerY, centerY) && y <= max$16(cornerY, centerY)) return new Point(centerX, centerY);
+				if (x >= min$16(cornerX, centerX) && x <= max$16(cornerX, centerX) && y >= min$16(cornerY, centerY) && y <= max$16(cornerY, centerY)) return new Point(centerX, centerY);
 			}
 		}
 	}
@@ -16969,12 +16969,12 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/sampling.ts
-	const { ceil, min: min$16 } = Math;
+	const { ceil, min: min$15 } = Math;
 	let sampleContext = null;
 	function getAverageColor(raster, bounds, path) {
 		const sampleSize = 32;
-		const width = min$16(bounds.width, sampleSize);
-		const height = min$16(bounds.height, sampleSize);
+		const width = min$15(bounds.width, sampleSize);
+		const height = min$15(bounds.height, sampleSize);
 		const ctx = sampleContext ??= getContext(new Size(sampleSize));
 		ctx.clearRect(0, 0, 33, 33);
 		ctx.save();
@@ -17946,19 +17946,32 @@ var paper = (function() {
 		* This is meant for apps that draw the project in a view. Hosts that draw
 		* their document themselves don't dim anything.
 		*
-		* As in any group, the coordinates of new items are those of the group. If it
-		* has a matrix of its own, see {@link Item#applyMatrix}, use {@link
-		* Item#globalToLocal(point)} for points of the project, e.g. of events.
+		* The coordinates are those of the group, also if it has a matrix of its own,
+		* see {@link Item#applyMatrix}: new items have them, and so do the points of
+		* mouse and tool events, and those that {@link #hitTest(point[, options])}
+		* takes and returns. The view stays in the coordinates of the project, so to
+		* place items by it, use e.g. `group.globalToLocal(view.center)`. So do
+		* {@link #getItems(options)} and {@link Item#hitTest(point[, options])}.
+		*
+		* Mouse events don't bubble up to the items around the group.
 		*/
 		get focusedGroup() {
 			return this._focusedGroup;
 		}
 		set focusedGroup(group) {
 			if (group && !(group.isInserted() && group._project === this)) throw new Error("Unable to focus a group outside of the project.");
+			if (group?._getGlobalMatrix().isInvertible() === false) throw new Error("Unable to focus a group with a matrix that is not invertible.");
 			if (group !== this._focusedGroup) {
 				this._focusedGroup = group;
 				this._view?._invalidate();
 			}
+		}
+		_getFocusMatrix() {
+			const matrix = this._focusedGroup?._getGlobalMatrix();
+			return matrix?.isInvertible() && !matrix.isIdentity() ? matrix : null;
+		}
+		_toFocus(point) {
+			return this._getFocusMatrix()?._inverseTransform(point) ?? point.clone();
 		}
 		_getFocusPath(toDraw = false) {
 			const group = this._focusedGroup;
@@ -18135,8 +18148,13 @@ var paper = (function() {
 			return hitTestAll(this, point, options);
 		}
 		_hitTest(point, options, viewMatrix) {
+			const matrix = this._getFocusMatrix();
 			options._focusPath = this._getFocusPath();
-			return hitTestChildren(this, point, options, viewMatrix);
+			const result = hitTestChildren(this, matrix ? matrix._transformPoint(point) : point, options, viewMatrix);
+			if (matrix) {
+				for (const hit of options.all ?? [result]) if (hit?.point) hit.point = matrix._inverseTransform(hit.point);
+			}
+			return result;
 		}
 		/**
 		* Fetches items contained within the project whose properties match the
@@ -18936,7 +18954,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/draw.ts
-	const { PI: PI$4, abs: abs$11, hypot: hypot$1, max: max$14, min: min$15 } = Math;
+	const { PI: PI$4, abs: abs$11, hypot: hypot$1, max: max$14, min: min$14 } = Math;
 	const zeroPoint = new Point();
 	const pathCoords = [];
 	const positionDeltas = [
@@ -19023,7 +19041,7 @@ var paper = (function() {
 		if (largeCanvases.push(ctx) > maxLargeCanvases) releaseCanvas(largeCanvases.shift());
 	}
 	function getPageSize({ width, height }) {
-		return new Size(min$15(width + 1, maxPageSize), min$15(height + 1, maxPageSize));
+		return new Size(min$14(width + 1, maxPageSize), min$14(height + 1, maxPageSize));
 	}
 	function* drawIsolatedItems(items, ctx, param, shelves = sharedShelves) {
 		const isolation = param.isolation = {
@@ -19711,7 +19729,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/item/bounds.ts
-	const { abs: abs$10, min: min$14, max: max$13 } = Math;
+	const { abs: abs$10, min: min$13, max: max$13 } = Math;
 	function getItemBounds(item, matrix, options) {
 		const hasMatrix = options || matrix instanceof Matrix;
 		const rawOptions = hasMatrix ? options : matrix;
@@ -19900,8 +19918,8 @@ var paper = (function() {
 		for (const item of items) if (item._visible && !item.isEmpty(true)) {
 			const bounds = item._getCachedBounds(getMatrix(item), options, true);
 			const { rect } = bounds;
-			x1 = min$14(rect.x, x1);
-			y1 = min$14(rect.y, y1);
+			x1 = min$13(rect.x, x1);
+			y1 = min$13(rect.y, y1);
 			x2 = max$13(rect.x + rect.width, x2);
 			y2 = max$13(rect.y + rect.height, y2);
 			if (bounds.nonscaling) nonscaling = true;
@@ -22162,7 +22180,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/PathItem.ts
-	const { abs: abs$6, hypot, max: max$12, min: min$13 } = Math;
+	const { abs: abs$6, hypot, max: max$12, min: min$12 } = Math;
 	/**
 	* The PathItem class is the base for any items that describe paths and
 	* offer standardized methods for drawing and path manipulation, such as
@@ -23455,7 +23473,7 @@ var paper = (function() {
 		const y1 = y0 + segment1._handleOut._y;
 		const y3 = segment2._point._y;
 		const y2 = y3 + segment2._handleIn._y;
-		return y >= min$13(y0, y1, y2, y3) && y <= max$12(y0, y1, y2, y3);
+		return y >= min$12(y0, y1, y2, y3) && y <= max$12(y0, y1, y2, y3);
 	}
 	function getItemCurveValues(item, matrix) {
 		const values = [];
@@ -23484,7 +23502,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/PenProfile.ts
-	const { PI: PI$3, abs: abs$5, cos: cos$1, floor, max: max$11, min: min$12, round } = Math;
+	const { PI: PI$3, abs: abs$5, cos: cos$1, floor, max: max$11, min: min$11, round } = Math;
 	const tMin = CURVETIME_EPSILON;
 	const tMax = 1 - tMin;
 	const smoothCosine = cos$1(5 * PI$3 / 180);
@@ -23524,7 +23542,7 @@ var paper = (function() {
 			const { curves } = this.#path;
 			const i = floor(index);
 			let offset = 0;
-			for (let j = 0, l = min$12(i, curves.length); j < l; j++) offset += curves[j].length;
+			for (let j = 0, l = min$11(i, curves.length); j < l; j++) offset += curves[j].length;
 			return i < curves.length ? offset + (index - i) * curves[i].length : offset;
 		}
 		getStopsAt(index) {
@@ -23741,7 +23759,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/Path.ts
-	const { min: min$11, max: max$10 } = Math;
+	const { min: min$10, max: max$10 } = Math;
 	/**
 	* The path item represents a path in a Paper.js project. Paths are created
 	* with `new Path()` or {@link PathItem.create(segments)}, and shapes with
@@ -23985,7 +24003,7 @@ var paper = (function() {
 				const total = this._countCurves();
 				const start = index > 0 && index + amount - 1 === total ? index - 1 : index;
 				let insert = start;
-				const end = min$11(start + amount, total);
+				const end = min$10(start + amount, total);
 				if (moved) {
 					curves.splice(start, 0, ...moved);
 					insert += moved.length;
@@ -24139,7 +24157,7 @@ var paper = (function() {
 			if (from > to && this._closed) return this.removeSegments(from).concat(this.removeSegments(0, to));
 			const segments = this._segments;
 			const count = segments.length;
-			to = min$11(to, count);
+			to = min$10(to, count);
 			if (this._penProfile && from < to) this._penProfile.remove(from, to);
 			let curves = this._curves;
 			const removed = segments.splice(from, to - from);
@@ -25413,7 +25431,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/boolean.ts
-	const { abs: abs$4, min: min$10 } = Math;
+	const { abs: abs$4, min: min$9 } = Math;
 	function getLocalCopy(item) {
 		const copy = item.clone({ insert: false });
 		copy.matrix.reset();
@@ -25567,7 +25585,7 @@ var paper = (function() {
 			const results = paths.map(() => []);
 			for (const { segments, sources } of outlines) {
 				const indices = [...new Set(sources.map((source) => source.path))];
-				const index = min$10(...indices);
+				const index = min$9(...indices);
 				let path = paths[index];
 				if (indices.length === 1 && counts[index] === 1) {
 					const { time1, time2 } = sources[0];
@@ -25727,7 +25745,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/path/bounds.ts
-	const { SQRT2, min: min$9, max: max$9 } = Math;
+	const { SQRT2, min: min$8, max: max$9 } = Math;
 	let scratchCoords = new Array(6);
 	let scratchPrevCoords = new Array(6);
 	const scratchMin = new Array(2);
@@ -25864,9 +25882,9 @@ var paper = (function() {
 				const paddingY = padding?.[1] ?? 0;
 				const x = coords[j];
 				const y = coords[j + 1];
-				x1 = min$9(x1, x - paddingX);
+				x1 = min$8(x1, x - paddingX);
 				x2 = max$9(x2, x + paddingX);
-				y1 = min$9(y1, y - paddingY);
+				y1 = min$8(y1, y - paddingY);
 				y2 = max$9(y2, y + paddingY);
 			}
 		}
@@ -25901,11 +25919,11 @@ var paper = (function() {
 		if (!matrix) for (const { _segment1 } of curves) {
 			const dx = _segment1._point._x - x;
 			const dy = _segment1._point._y - y;
-			limit = min$8(limit, dx * dx + dy * dy);
+			limit = min$7(limit, dx * dx + dy * dy);
 		}
 		for (const curve of curves) {
 			const values = getCurveValues(curve._segment1, curve._segment2, matrix);
-			if (getCurveControlBoundsDistanceSquared(values, x, y) > min$8(limit, best.distanceSq) * (1 + 1e-12)) continue;
+			if (getCurveControlBoundsDistanceSquared(values, x, y) > min$7(limit, best.distanceSq) * (1 + 1e-12)) continue;
 			const time = getNearestCurveTime(values, target);
 			const point = getCurvePoint(values, time);
 			const distance = point.getDistance(target);
@@ -25919,7 +25937,7 @@ var paper = (function() {
 			}
 		}
 	}
-	const { max: max$8, min: min$8 } = Math;
+	const { max: max$8, min: min$7 } = Math;
 	/**
 	* Hit-tests the path, see Item#hitTest().
 	*
@@ -26482,7 +26500,7 @@ var paper = (function() {
 //#endregion
 //#region src/path/crossing.ts
 	const lengthFraction = 1 / 32;
-	const { min: min$7 } = Math;
+	const { min: min$6 } = Math;
 	function isCrossing(location) {
 		const intersection = location._intersection;
 		if (!intersection) return false;
@@ -26520,7 +26538,7 @@ var paper = (function() {
 			addOffsets(c4, false);
 		}
 		const point = getCurvePoint(getPlacedCurve(curve1).values, t1);
-		const offset = min$7(...offsets);
+		const offset = min$6(...offsets);
 		const v2 = t1Inside ? getCurveTangent(c2.values, t1) : c2.getPointAt(offset).subtract(point);
 		const v1 = t1Inside ? v2.negate() : c1.getPointAt(-offset).subtract(point);
 		const v4 = t2Inside ? getCurveTangent(c4.values, t2) : c4.getPointAt(offset).subtract(point);
@@ -27280,7 +27298,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/layout.ts
-	const { min: min$6, max: max$6 } = Math;
+	const { min: min$5, max: max$6 } = Math;
 	function measureLine(item, start, end, direction, { byLetter } = {}) {
 		const { view } = item;
 		const story = item._story;
@@ -27331,7 +27349,7 @@ var paper = (function() {
 		for (const run of runs) {
 			const next = pos + run.length;
 			const from = max$6(pos, start);
-			const to = min$6(next, end);
+			const to = min$5(next, end);
 			if (from < to || start === end && from === to && !lineHeight) {
 				const { style } = run;
 				const piece = getTextSetting(item, style);
@@ -27501,7 +27519,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/areaLayout.ts
-	const { abs: abs$2, min: min$5, max: max$5 } = Math;
+	const { abs: abs$2, min: min$4, max: max$5 } = Math;
 	const balancePrecision = .5;
 	const alignPrecision = .01;
 	function layOutArea(areaText) {
@@ -27537,7 +27555,7 @@ var paper = (function() {
 			let isComplete = false;
 			while (regions[region]) {
 				const bounds = regions[region];
-				const metrics = measureLine(areaText, pos, min$5(pos + 1, paragraph.end), style.direction);
+				const metrics = measureLine(areaText, pos, min$4(pos + 1, paragraph.end), style.direction);
 				if (!metrics.lineHeight || metrics.lineHeight < 0) break;
 				const rowPos = pos;
 				const rowLines = result.length;
@@ -27688,7 +27706,7 @@ var paper = (function() {
 		if (rectBounds) {
 			if (top < rectBounds.top - 1e-7 || bottom > rectBounds.bottom + 1e-7) return [];
 			const left = max$5(region.left, rectBounds.left);
-			const right = min$5(region.right, rectBounds.right);
+			const right = min$4(region.right, rectBounds.right);
 			return right > left ? [[left, right]] : [];
 		}
 		const middle = (top + bottom) / 2;
@@ -27706,7 +27724,7 @@ var paper = (function() {
 			const result = [];
 			for (const [left1, right1] of stretches1) for (const [left2, right2] of stretches2) {
 				const left = max$5(left1, left2);
-				const right = min$5(right1, right2);
+				const right = min$4(right1, right2);
 				if (right > left) result.push([left, right]);
 			}
 			return result;
@@ -27826,7 +27844,7 @@ var paper = (function() {
 			low = high;
 			high = 2 * high + 1;
 		}
-		high = min$5(high, count);
+		high = min$4(high, count);
 		while (high - low > 1) {
 			const middle = low + high >> 1;
 			if (fits(middle)) low = middle;
@@ -28098,7 +28116,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextStory.ts
-	const { min: min$4, max: max$3 } = Math;
+	const { min: min$3, max: max$3 } = Math;
 	const lineBreak = /\r\n|\n|\r/;
 	const paragraphKeys = /* @__PURE__ */ new Set([
 		"justification",
@@ -28401,7 +28419,7 @@ var paper = (function() {
 		}
 		set paragraphs(paragraphs) {
 			const styles = this._paragraphs;
-			for (let i = 0, l = min$4(paragraphs.length, styles.length); i < l; i++) {
+			for (let i = 0, l = min$3(paragraphs.length, styles.length); i < l; i++) {
 				const paragraph = paragraphs[i];
 				const style = styles[i];
 				for (const key of paragraphKeys) {
@@ -28451,7 +28469,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/text/TextRange.ts
-	const { min: min$3, max: max$2 } = Math;
+	const { min: min$2, max: max$2 } = Math;
 	/**
 	* A part of a {@link TextStory}'s content, from its {@link #start} to its
 	* {@link #end}, whose style is that of its letters and paragraphs: read, a
@@ -28591,7 +28609,7 @@ var paper = (function() {
 		#getWithin(ranges) {
 			const start = this._start;
 			const end = this._end;
-			return ranges.filter((range) => range._start < end && range._end > start || range._start === range._end && range._start >= start && range._start <= end).map((range) => new TextRange(this._story, max$2(range._start, start), min$3(range._end, end)));
+			return ranges.filter((range) => range._start < end && range._end > start || range._start === range._end && range._start >= start && range._start <= end).map((range) => new TextRange(this._story, max$2(range._start, start), min$2(range._end, end)));
 		}
 		static {
 			registerClasses$1({ TextRange: this });
@@ -28601,7 +28619,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/view/View.ts
-	const { abs: abs$1, min: min$2, max: max$1 } = Math;
+	const { abs: abs$1, min: min$1, max: max$1 } = Math;
 	/**
 	* The View object wraps an HTML element and handles drawing and user
 	* interaction through mouse and keyboard for it. It offers means to scroll the
@@ -29148,7 +29166,7 @@ var paper = (function() {
 			const ratios = [size.width / bounds.width * scaleX, size.height / bounds.height * scaleY].filter((ratio) => ratio > 0 && isFinite(ratio));
 			this.center = rect.center;
 			if (ratios.length) {
-				const amount = fit === "cover" ? max$1(...ratios) : min$2(...ratios);
+				const amount = fit === "cover" ? max$1(...ratios) : min$1(...ratios);
 				matrix.prepend(new Matrix().scale(new Point(amount / scaleX, amount / scaleY), size.divide(2)));
 			}
 		}
@@ -29334,7 +29352,8 @@ var paper = (function() {
 			const hitItems = itemEvents.native[type];
 			const isMove = type === "mousemove";
 			const isDown = type === "mousedown";
-			const { tool } = this.#view.scope;
+			const { scope, _project: project } = this.#view;
+			const { tool } = scope;
 			if (isDown) {
 				focusedView = this.#view;
 				prevFocus = tempFocus = null;
@@ -29343,7 +29362,7 @@ var paper = (function() {
 			const responds = (type) => itemEvents.virtual[type] || this.#view.responds(type) || tool?.responds(type);
 			const needsUp = (hitItem) => {
 				if (this.#view.responds("mouseup") || tool?.responds("mouseup")) return true;
-				for (let item = hitItem; item; item = item._parent) for (const key of itemEventsMap.mouseup) if (item.responds(key)) return true;
+				for (let item = hitItem; item; item = getEventParent(item)) for (const key of itemEventsMap.mouseup) if (item.responds(key)) return true;
 				return false;
 			};
 			if (event.shiftKey !== void 0) Object.assign(Key.modifiers, {
@@ -29356,7 +29375,7 @@ var paper = (function() {
 			const isLocked = !isDispatched && !!this.lastPoint && getDocument().pointerLockElement === this.#view._element;
 			point ??= isLocked ? this.lastPoint.add(getOffsetPoint(this.#view, new Point(event.movementX, event.movementY)).subtract(getOffsetPoint(this.#view, new Point()))) : this.#view.getEventPoint(event);
 			const inView = isDispatched || isLocked || event.type !== "pointerleave" && this.#view.bounds.contains(point);
-			const hitItem = (hitItems && inView ? this.#view._project.hitTest(point, {
+			const hitItem = (hitItems && inView ? project.hitTest(project._toFocus(point), {
 				fill: true,
 				stroke: true
 			}) : null)?.item ?? null;
@@ -29384,7 +29403,7 @@ var paper = (function() {
 					this.#clickTime = event.timeStamp;
 					if (!this.#prevented && hitItem) {
 						let item = hitItem;
-						while (item && !item.responds("mousedrag")) item = item._parent;
+						while (item && !item.responds("mousedrag")) item = getEventParent(item);
 						if (item) this.#dragItem = hitItem;
 					}
 					this.#downPoint = point;
@@ -29408,7 +29427,12 @@ var paper = (function() {
 			const emit = (obj, type) => {
 				const fallback = fallbacks[type];
 				if (obj.responds(type)) {
-					mouseEvent ??= new MouseEvent(type, event, point, target || obj, prevPoint ? point.subtract(prevPoint) : null);
+					if (!mouseEvent) {
+						const project = this.#view._project;
+						const toFocus = (point) => project?._toFocus(point) ?? point;
+						const focusPoint = toFocus(point);
+						mouseEvent = new MouseEvent(type, event, focusPoint, target || obj, prevPoint ? focusPoint.subtract(toFocus(prevPoint)) : null);
+					}
 					if (obj.emit(type, mouseEvent)) {
 						this.#called = true;
 						this.#prevented ||= mouseEvent.prevented;
@@ -29419,13 +29443,13 @@ var paper = (function() {
 			};
 			while (obj && obj !== stopItem) {
 				if (emit(obj, type)) return true;
-				obj = obj instanceof Item ? obj._parent : null;
+				obj = obj instanceof Item ? getEventParent(obj) : null;
 			}
 			return false;
 		}
 		#emitMouseEvents(hitItem, type, event, point, prevPoint) {
 			const dragItem = this.#dragItem;
-			this.#view._project._removeOn(type);
+			this.#view._project?._removeOn(type);
 			this.#prevented = this.#called = false;
 			if (!this.#emitMouseEvent(dragItem, type, event, point, prevPoint) && (!hitItem || hitItem === dragItem || hitItem.isDescendant(dragItem) || !this.#emitMouseEvent(hitItem, type === "mousedrag" ? "mousemove" : type, event, point, prevPoint, dragItem))) this.#emitMouseEvent(this.#view, type, event, point, prevPoint, null, dragItem || hitItem || this.#view);
 		}
@@ -29449,6 +29473,9 @@ var paper = (function() {
 			virtual[type] = (virtual[type] || 0) + sign;
 		}
 	};
+	function getEventParent(item) {
+		return item === item._project._focusedGroup ? null : item._parent;
+	}
 	function getOffsetPoint(view, offset) {
 		const element = view._element;
 		const size = getSize$1(element);
@@ -29730,7 +29757,7 @@ var paper = (function() {
 		}
 		/**
 		* The position of the mouse in project coordinates when the event was
-		* fired.
+		* fired, or in those of the {@link Project#focusedGroup}, if there is one.
 		*/
 		point;
 		/**
@@ -30007,7 +30034,8 @@ var paper = (function() {
 		tool;
 		/**
 		* The position of the mouse in project coordinates when the event was
-		* fired.
+		* fired, or in those of the {@link Project#focusedGroup}, if there is one.
+		* The same goes for the other points and distances of the event.
 		*
 		* @example
 		* function onMouseDrag(event) {
@@ -30060,10 +30088,11 @@ var paper = (function() {
 			super(event);
 			this.tool = tool;
 			this.type = type;
-			this.point = (point ?? tool._point).clone();
-			this.lastPoint = (point ? tool._point ?? point : tool._lastPoint).clone();
-			this.downPoint = tool._downPoint?.clone() ?? null;
-			this.velocity = tool._velocity.clone();
+			const { _downPoint: downPoint } = tool;
+			this.point = tool._toFocus(point ?? tool._point);
+			this.lastPoint = tool._toFocus(point ? tool._point ?? point : tool._lastPoint);
+			this.downPoint = downPoint && tool._toFocus(downPoint);
+			this.velocity = tool._toFocus(tool._velocity).subtract(tool._toFocus(new Point()));
 			this.elapsed = tool._elapsed;
 			this.#count = tool[this.#getCountName()];
 		}
@@ -30138,8 +30167,7 @@ var paper = (function() {
 
 //#endregion
 //#region src/tool/Tool.ts
-	const { min: min$1 } = Math;
-	/**
+/**
 	* The Tool object refers to a script that the user can interact with by
 	* using the mouse and keyboard and can be accessed through the global
 	* `tool` variable. All its properties are also available in the paper
@@ -30298,11 +30326,14 @@ var paper = (function() {
 			}
 			return isRemoved;
 		}
+		_toFocus(point) {
+			return this._scope.project?._toFocus(point) ?? point.clone();
+		}
 		_draw(ctx, matrix, pixelRatio, view) {
 			this.emit("draw", new DrawEvent({
 				item: null,
 				context: ctx,
-				matrix: matrix.clone(),
+				matrix: matrix.appended(this._scope.project?._getFocusMatrix()),
 				pixelRatio,
 				view
 			}));
@@ -30326,9 +30357,9 @@ var paper = (function() {
 					const maxDistance = this.#maxDistance;
 					if (toolPoint && (minDistance != null || maxDistance != null)) {
 						const vector = current.subtract(toolPoint);
-						const distance = vector.length;
+						const distance = this._toFocus(current).getDistance(this._toFocus(toolPoint));
 						if (distance < (minDistance || 0)) return false;
-						if (maxDistance) current = toolPoint.add(vector.normalize(min$1(distance, maxDistance)));
+						if (maxDistance && distance > maxDistance) current = toolPoint.add(vector.multiply(maxDistance / distance));
 					}
 					this._moveCount++;
 				}

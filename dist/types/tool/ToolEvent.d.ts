@@ -25,7 +25,8 @@ export declare class ToolEvent extends PointerEvent {
     tool: Tool;
     /**
      * The position of the mouse in project coordinates when the event was
-     * fired.
+     * fired, or in those of the {@link Project#focusedGroup}, if there is one.
+     * The same goes for the other points and distances of the event.
      *
      * @example
      * function onMouseDrag(event) {

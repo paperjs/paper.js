@@ -121,6 +121,7 @@ export declare class Tool extends PaperScopeItem {
      * project, e.g. after the tool moved what it draws.
      */
     draw(): void;
+    _toFocus(point: Point): Point;
     _draw(ctx: CanvasRenderingContext2D, matrix: Matrix, pixelRatio: number, view: View | null): void;
     _handleMouseEvent(type: ToolEventType, event: PointerEvent, point: Point): boolean;
 }
@@ -295,8 +296,9 @@ export interface Tool {
      *
      * @option event.context {CanvasRenderingContext2D} the canvas context, in
      *     the pixels of the view, so sizes are the same whatever the zoom
-     * @option event.matrix {Matrix} the matrix from the project's coordinates,
-     *     which those of mouse events are in, to the pixels of the view
+     * @option event.matrix {Matrix} the matrix from the coordinates of mouse
+     *     events, those of the project or of its {@link Project#focusedGroup},
+     *     to the pixels of the view
      * @option event.pixelRatio {Number} the device pixels per pixel
      * @option event.view {View} the view drawn over
      *

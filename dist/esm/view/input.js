@@ -52,7 +52,8 @@ export class ViewInput {
         const hitItems = itemEvents.native[type];
         const isMove = type === 'mousemove';
         const isDown = type === 'mousedown';
-        const { tool } = this.#view.scope;
+        const { scope, _project: project } = this.#view;
+        const { tool } = scope;
         // The pressed view receives the keyboard input, and drags until release:
         if (isDown) {
             focusedView = this.#view;
@@ -70,7 +71,7 @@ export class ViewInput {
             if (this.#view.responds('mouseup') || tool?.responds('mouseup')) {
                 return true;
             }
-            for (let item = hitItem; item; item = item._parent) {
+            for (let item = hitItem; item; item = getEventParent(item)) {
                 for (const key of itemEventsMap.mouseup) {
                     if (item.responds(key)) {
                         return true;
@@ -117,7 +118,7 @@ export class ViewInput {
         // requires it, see hitItems and countItemEvent():
         const hit = hitItems && inView
             ? // Removed views receive no events:
-                this.#view._project.hitTest(point, {
+                project.hitTest(project._toFocus(point), {
                     fill: true,
                     stroke: true
                 })
@@ -177,7 +178,7 @@ export class ViewInput {
                 if (!this.#prevented && hitItem) {
                     let item = hitItem;
                     while (item && !item.responds('mousedrag')) {
-                        item = item._parent;
+                        item = getEventParent(item);
                     }
                     if (item) {
                         this.#dragItem = hitItem;
@@ -237,9 +238,15 @@ export class ViewInput {
             if (obj.responds(type)) {
                 // Only produce the event object if we really need it, and then
                 // reuse it if we're bubbling.
-                mouseEvent ??= new MouseEvent(type, event, point, target || obj, 
-                // Calculate delta if prevPoint was passed
-                prevPoint ? point.subtract(prevPoint) : null);
+                if (!mouseEvent) {
+                    // Handlers can remove the project:
+                    const project = this.#view._project;
+                    const toFocus = (point) => project?._toFocus(point) ?? point;
+                    const focusPoint = toFocus(point);
+                    mouseEvent = new MouseEvent(type, event, focusPoint, target || obj, 
+                    // Calculate delta if prevPoint was passed
+                    prevPoint ? focusPoint.subtract(toFocus(prevPoint)) : null);
+                }
                 if (obj.emit(type, mouseEvent)) {
                     this.#called = true;
                     this.#prevented ||= mouseEvent.prevented;
@@ -256,7 +263,7 @@ export class ViewInput {
             if (emit(obj, type)) {
                 return true;
             }
-            obj = obj instanceof Item ? obj._parent : null;
+            obj = obj instanceof Item ? getEventParent(obj) : null;
         }
         return false;
     }
@@ -267,7 +274,7 @@ export class ViewInput {
         // NOTE: As soon as there is one event handler receiving mousedrag
         // events, none of the removeOnMove() items will be removed while the
         // user is dragging.
-        this.#view._project._removeOn(type);
+        this.#view._project?._removeOn(type);
         // Set called and prevented to false, so they will reflect if the
         // following calls to #emitMouseEvent() have called a handler, and if
         // any of the handlers called event.preventDefault()
@@ -315,6 +322,11 @@ export class ViewInput {
         // Also update the count of virtual events installed.
         virtual[type] = (virtual[type] || 0) + sign;
     }
+}
+// Returns the parent that events of the item bubble up to. What is around the
+// focused group is out of reach:
+function getEventParent(item) {
+    return item === item._project._focusedGroup ? null : item._parent;
 }
 // Returns the point in project coordinates at the offset from the top left
 // of the view's element on screen:
