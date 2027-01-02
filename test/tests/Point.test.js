@@ -69,6 +69,7 @@ describe('Point', () => {
     equals(point.angle, 90)
     point.x = 10
     equals(point.normalize(0).angle, 45)
+    equals(new Point(0, 10).normalize(1e-13).angle, 90)
   })
 
   test('set length', () => {
