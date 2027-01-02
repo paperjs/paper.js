@@ -52,6 +52,7 @@
     "canvas": false,
     "jsdom": false,
     "jsdom/lib/generated/idl/utils": false,
+    "jsdom/lib/generated/idl/webidl2js-api": false,
     "jsdom/lib/jsdom/living/generated/utils": false,
     "source-map-support": false
   },

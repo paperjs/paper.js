@@ -32,10 +32,15 @@ module.exports = function(self, requireName) {
     var HTMLCanvasElement = self.HTMLCanvasElement,
         idlUtils;
     try {
-        idlUtils = require('jsdom/lib/generated/idl/utils');
+        idlUtils = require('jsdom/lib/generated/idl/webidl2js-api');
     } catch(error) {
-        // jsdom < 28 keeps its generated utils in a different place:
-        idlUtils = require('jsdom/lib/jsdom/living/generated/utils');
+        // jsdom < 31.3 keeps its generated utils in different places:
+        try {
+            idlUtils = require('jsdom/lib/generated/idl/utils');
+        } catch(error) {
+            // jsdom < 28:
+            idlUtils = require('jsdom/lib/jsdom/living/generated/utils');
+        }
     }
 
     // Add fake HTMLCanvasElement#type property:
