@@ -9,7 +9,7 @@
  *
  * All rights reserved.
  *
- * Date: Fri Jan 1 23:53:04 2027 -0800
+ * Date: Sat Jan 2 03:50:50 2027 -0800
  */
 var paper = (function() {
 
@@ -2679,7 +2679,9 @@ var paper = (function() {
 		* @return the cloned point
 		*/
 		clone() {
-			return new Point(this.x, this.y);
+			const point = new Point(this.x, this.y);
+			point.#angle = this.#angle;
+			return point;
 		}
 		/**
 		* @return a string representation of the point
@@ -2836,7 +2838,7 @@ var paper = (function() {
 			const current = this.length;
 			const scale = current !== 0 ? length / current : 0;
 			const point = new Point(this.x * scale, this.y * scale);
-			if (scale >= 0) point.#angle = this.#angle;
+			if (scale >= 0) point.#angle = scale === 0 ? this.angleInRadians : this.#angle;
 			return point;
 		}
 		/**

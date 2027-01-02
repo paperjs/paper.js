@@ -110,7 +110,9 @@ export class Point extends Base {
      * @return the cloned point
      */
     clone() {
-        return new Point(this.x, this.y);
+        const point = new Point(this.x, this.y);
+        point.#angle = this.#angle;
+        return point;
     }
     /**
      * @return a string representation of the point
@@ -288,9 +290,9 @@ export class Point extends Base {
         const current = this.length;
         const scale = current !== 0 ? length / current : 0;
         const point = new Point(this.x * scale, this.y * scale);
-        // Preserve angle.
         if (scale >= 0) {
-            point.#angle = this.#angle;
+            // At zero length the result can't recover its angle from its coordinates.
+            point.#angle = scale === 0 ? this.angleInRadians : this.#angle;
         }
         return point;
     }
